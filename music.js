@@ -23,7 +23,9 @@ function adjust() {
   mute.setAttribute("aria-label", value ? "Mute" : "Unmute");
   mute.setAttribute("aria-pressed", String(!value));
   if (!ready) return;
-  player.setVolume(Math.round(level(1) * 100));
+  // The embedded player only accepts whole percentages.
+  const gain = level(1);
+  player.setVolume(gain ? Math.max(1, Math.round(gain * 100)) : 0);
   if (value) player.unMute();
   else player.mute();
 }
