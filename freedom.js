@@ -1,6 +1,6 @@
 import "./freedom.css";
 import { level } from "./mixer.js";
-import hitUrl from "./osu-hit-sound.mp3";
+import { unlockSounds, hitSample } from "./sounds.js";
 import bundledSong from "./autoplay/freedom.mp3";
 const bundledCharts = import.meta.glob("./autoplay/*.txt", {query:"?raw",import:"default"});
 let activeMods;
@@ -337,18 +337,15 @@ async function start(watch, playback = false) {
     "",
     action("picker", "Cancel"),
   );
-  if (!sounds && window.AudioContext) {
-    sounds = new AudioContext();
-    fetch(hitUrl)
-      .then((response) => response.arrayBuffer())
-      .then((bytes) => sounds.decodeAudioData(bytes))
-      .catch(() => media && sounds.decodeAudioData(media.hit.slice().buffer))
+  sounds = unlockSounds();
+  if (sounds && !sample) {
+    hitSample()
+      .then((buffer) => buffer ?? (media && sounds.decodeAudioData(media.hit.slice().buffer)))
       .then((buffer) => {
         sample = buffer;
       })
       .catch(() => {});
   }
-  sounds?.resume().catch(() => {});
   try {
     // Manual and autoplay runs share the selected chart and audio.
     if (!audio.src) audio.src = bundledSong;

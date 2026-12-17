@@ -1,5 +1,6 @@
 import { showMusic } from "./music.js";
 import { installMixer } from "./mixer.js";
+import { installMenuSounds, menuSound } from "./sounds.js";
 import { adjustedStats } from "./chart.js";
 import "./controls.css";
 import {
@@ -1323,13 +1324,16 @@ document.onkeydown = (e) => {
     return;
   if (!aside.hidden) {
     if (e.key === "Escape") {
+      menuSound(0.81);
       if ($("#keys:not([hidden])")) $("#key-back").click();
       else closePanel();
     }
     return;
   }
-  if (e.key === "Escape")
+  if (e.key === "Escape") {
+    if (screen !== "intro") menuSound(0.81);
     return screenTo(screen === "projects" ? "menu" : "intro");
+  }
 
   if (
     screen === "projects" &&
@@ -1344,6 +1348,7 @@ document.onkeydown = (e) => {
     return;
   }
   if (screen === "projects" && e.target === $("#search") && e.key === "Enter") {
+    menuSound();
     showProject();
     return;
   }
@@ -1354,6 +1359,7 @@ document.onkeydown = (e) => {
     return;
   if (screen === "projects" && ["ArrowUp", "ArrowDown"].includes(e.key)) {
     e.preventDefault();
+    menuSound(1.25, 0.2);
     const ids = visibleProjects();
     const diff = selectedMap + (e.key === "ArrowDown" ? 1 : -1);
     if (project === beatmapIndex && ids.length && difficulties[diff])
@@ -1363,6 +1369,7 @@ document.onkeydown = (e) => {
   }
   if (e.code === "Space" && document.activeElement === document.body) {
     e.preventDefault();
+    menuSound();
     if (screen === "intro") screenTo("menu");
     else panel("player");
   }
@@ -1466,3 +1473,4 @@ function frame(ms) {
 requestAnimationFrame(frame);
 initAmbience(settings);
 initMenu(settings);
+installMenuSounds();
