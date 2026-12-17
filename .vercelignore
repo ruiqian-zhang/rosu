@@ -1,0 +1,7 @@
+.playwright-cli/
+output/
+docs/
+dist/
+node_modules/
+.env*
+*.osz

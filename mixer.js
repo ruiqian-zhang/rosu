@@ -1,0 +1,89 @@
+const master = document.querySelector("#volume");
+const channels = ["Master", "Music", "Effect", "Hitsound"];
+const levels = channels.map((name) =>
+  Number(localStorage.getItem("mix-" + name) ?? 100),
+);
+export const level = (i) => ((Number(master.value) / 100) * levels[i]) / 100;
+const mixer = document.createElement("div");
+mixer.id = "mixer";
+mixer.innerHTML = channels
+  .map(
+    (name, i) =>
+      '<button data-band="' +
+      i +
+      '" aria-label="' +
+      name +
+      ' volume"><span></span><b>' +
+      name +
+      "</b></button>",
+  )
+  .join("");
+const knobs = [...mixer.children];
+let timer,
+  total = 0,
+  previous = 0,
+  band = 0;
+const saved = [35, 100, 100, 100];
+function set(i, value) {
+  value = Math.min(100, Math.max(0, value));
+  if (i === 0) master.value = value;
+  else {
+    levels[i] = value;
+    localStorage.setItem("mix-" + channels[i], value);
+  }
+  master.dispatchEvent(new Event("input"));
+  display(i);
+}
+function display(index) {
+  const host = document.querySelector("#freedom[open]") || document.body;
+  if (mixer.parentNode !== host) host.append(mixer);
+  levels[0] = Number(master.value);
+  knobs.forEach((el, i) => {
+    el.classList.toggle("active", index === i);
+    el.style.setProperty("--amount", levels[i] + "%");
+    el.firstChild.textContent = levels[i];
+    el.title =
+      channels[i] +
+      " " +
+      levels[i] +
+      "% · Click to " +
+      (levels[i] ? "mute" : "restore");
+    if (levels[i]) saved[i] = levels[i];
+  });
+  mixer.classList.add("visible");
+  clearTimeout(timer);
+  timer = setTimeout(() => mixer.classList.remove("visible"), 1450);
+}
+knobs.forEach((el, i) => (el.onclick = () => set(i, levels[i] ? 0 : saved[i])));
+export function installMixer(enabled) {
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (
+        !enabled() ||
+        e.ctrlKey ||
+        e.metaKey ||
+        !e.deltaY ||
+        e.target.closest("input,select,aside,footer,#game-panel")
+      )
+        return;
+      e.preventDefault();
+      const i = Number(e.target.closest("[data-band]")?.dataset.band ?? 0);
+      if (
+        band !== i ||
+        e.timeStamp - previous > 250 ||
+        Math.sign(total) !== Math.sign(e.deltaY)
+      )
+        total = 0;
+      previous = e.timeStamp;
+      band = i;
+      total +=
+        e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 100 : 1);
+      if (Math.abs(total) < 20) return display(i);
+      const step = Math.sign(total);
+      total = 0;
+      set(i, (i ? levels[i] : Number(master.value)) - step);
+    },
+    { passive: false },
+  );
+}

@@ -1,0 +1,379 @@
+dialog#freedom {
+  --edge: clamp(12px, 2.4vmin, 32px);
+  --ice: #81e6ff;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: #080d1c;
+  isolation: isolate;
+  user-select: none;
+}
+
+#freedom[open] {
+  display: grid;
+  place-items: center;
+}
+
+#freedom [hidden] {
+  display: none !important;
+}
+
+#freedom::backdrop {
+  background: #080d1c;
+  backdrop-filter: none;
+}
+
+#freedom::before,
+#freedom:has(#game-panel:not([hidden]))::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+#freedom::before {
+  inset: calc(-2 * var(--map-blur, 0px));
+  background: var(--freedom-cover, radial-gradient(ellipse at 78% 18%, #367ea4, #203557 46%, #101429)) 60% center / cover;
+  filter: blur(var(--map-blur, 0px));
+  opacity: calc(1 - var(--map-dim, 0.7));
+}
+
+#freedom:has(#game-panel:not([hidden]))::after {
+  inset: 0;
+  background: linear-gradient(155deg, #1036621a, #0d122350 60%, #090e1a91);
+  z-index: 1;
+}
+
+#freedom #field,
+#freedom #game-hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#freedom #field {
+  touch-action: none;
+}
+
+#freedom #game-hud {
+  pointer-events: none;
+  font:
+    600 clamp(22px, 4vmin, 52px) / 1 Fredoka,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 2px 4px #060c21,
+    0 0 12px #0b1432ae;
+}
+
+#freedom #game-hud > * {
+  position: absolute;
+}
+
+#freedom #health {
+  top: max(var(--edge), env(safe-area-inset-top));
+  left: max(var(--edge), env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  width: min(34vw, 400px);
+  gap: 0.3em;
+  padding: 0.12em 0.45em 0.12em 0.32em;
+  border-radius: 2em;
+  color: #ff87ba;
+  background: #0b1025cc;
+  box-shadow: 0 2px 12px #0005;
+  font: bold clamp(20px, 3.4vmin, 34px)/1.15 system-ui;
+}
+#health > div {
+  flex: 1;
+  height: 0.45em;
+  background: #ffffff24;
+  border-radius: 1em;
+  overflow: hidden;
+}
+#health i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(95deg, #ff74b1, #b197ff, #69dfff, #7dffbf);
+  clip-path: inset(0 calc(100% - var(--hp, 100%)) 0 0 round 1em);
+  transition: clip-path 100ms ease-out;
+}
+#freedom #health.critical,
+#freedom #pause-overlay.failed h2 {
+  color: #ff536a;
+}
+#health.critical i {
+  background: #ff536a;
+}
+#freedom #pause-overlay.failed .pause-actions {
+  grid-template-rows: repeat(2, 1fr);
+  height: 67%;
+}
+
+#freedom.failing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 18%, #950b30a8 95%), #10000988;
+  animation: fail-shade 1.05s ease-out both;
+}
+#freedom.fall-away #field {
+  animation: fail-fall 1.05s both;
+}
+@keyframes fail-shade {
+  from { opacity: 0; }
+  25% { opacity: 1; }
+  to { opacity: 0.76; }
+}
+@keyframes fail-fall {
+  8% { transform: translate(-0.45%, 0.5%) scale(1.03); }
+  16% { transform: translate(0.25%, -0.3%) scale(1.02); }
+  30% { transform: scale(1.01); animation-timing-function: ease-in; }
+  to { transform: translateY(24%) rotate(-7deg); opacity: 0; }
+}
+
+#freedom #song-progress {
+  inset: 0 0 auto;
+  width: 100%;
+  height: 5px;
+  appearance: none;
+  border: none;
+  background: #0a152873;
+  accent-color: var(--ice);
+}
+
+#freedom #song-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+#freedom #song-progress::-webkit-progress-value {
+  background: var(--ice);
+  box-shadow: 0 0 12px #56d9ff;
+}
+
+#freedom #song-progress::-moz-progress-bar {
+  background: var(--ice);
+}
+
+#freedom #score,
+#freedom #accuracy {
+  top: max(var(--edge), env(safe-area-inset-top));
+  right: max(var(--edge), env(safe-area-inset-right));
+}
+
+#freedom #accuracy {
+  font-size: 0.68em;
+  margin-top: 1.64em;
+  color: var(--ice);
+}
+
+#freedom #combo {
+  left: max(var(--edge), env(safe-area-inset-left));
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  font-size: 1.4em;
+}
+
+#freedom #game-message {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  text-align: center;
+  width: min(92%, 35ch);
+  line-height: 1.15;
+}
+
+#freedom #game-panel {
+  --space: clamp(12px, 2.6vmin, 24px);
+  position: relative;
+  z-index: 2;
+  width: min(700px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #53617b transparent;
+  padding: var(--space) clamp(16px, 4vmin, 38px);
+  background: linear-gradient(120deg, #4fb7fe14, transparent 45%), #101929ee;
+  border-radius: 18px;
+  border-top: 4px solid var(--ice);
+  box-shadow: 0 14px 54px #020b2080;
+  text-align: center;
+}
+
+#freedom .game-kicker {
+  margin: 0;
+  color: var(--ice);
+  font-size: clamp(14px, 2vmin, 19px);
+  letter-spacing: 0.055em;
+}
+
+#freedom h2 {
+  margin: 0.1em 0;
+  font-size: clamp(27px, min(7vmin, 8vw), 58px);
+  line-height: 1.07;
+  text-shadow: 0 4px #17537d;
+}
+
+#freedom .game-info,
+#freedom .game-help {
+  color: #d6e3fc;
+  font:
+    500 clamp(14px, 1.9vmin, 17px) / 1.45 system-ui,
+    sans-serif;
+  margin: 0;
+}
+
+#freedom .game-help {
+  font-size: 14px;
+}
+
+#freedom .difficulties,
+#freedom .game-mods,
+#freedom .game-stats,
+#freedom .game-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-block: var(--space);
+}
+
+#freedom .difficulties {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#freedom #game-panel button {
+  min-height: 44px;
+  border-radius: 9px;
+  padding: 8px;
+  background-color: #36445e;
+  font:
+    600 clamp(14px, 2vmin, 18px) / 1.15 Fredoka,
+    sans-serif;
+  transition:
+    filter 140ms,
+    translate 140ms;
+}
+
+#freedom #game-panel .difficulties button {
+  --accent: #73d9ff;
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  padding: 14px 16px;
+  gap: 4px;
+  border-left: 6px solid var(--accent);
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--accent) 22%, #192237),
+    #273149
+  );
+}
+
+#freedom #game-panel .difficulties button:nth-child(2) {
+  --accent: #a5ed7a;
+}
+#freedom #game-panel .difficulties button:nth-child(3) {
+  --accent: #ffbd64;
+}
+#freedom #game-panel .difficulties button:nth-child(4) {
+  --accent: #f493ff;
+}
+
+#freedom .difficulties b {
+  font-size: 1.12em;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+#freedom .difficulties span {
+  font:
+    500 13px/1.35 system-ui,
+    sans-serif;
+}
+
+#freedom #game-panel .difficulties button[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 18px #74cfff30;
+  background: linear-gradient(110deg, #384d73, #2b395b);
+}
+
+#freedom .difficulties [aria-pressed="true"] b::before {
+  content: "✓ ";
+}
+
+#freedom #game-panel .game-mods button[aria-pressed="true"] {
+  color: #11243b;
+  background: var(--ice);
+}
+
+#freedom .game-stats span {
+  display: grid;
+  gap: 6px;
+  font-size: clamp(12px, 1.6vmin, 16px);
+  color: #dae6ff;
+}
+
+#freedom .game-stats b {
+  color: var(--ice);
+  font: 600 clamp(18px, 4.9vw, 36px) Fredoka;
+}
+
+#freedom .game-actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(78px, 28%), 1fr));
+  margin-bottom: 0;
+}
+
+#freedom #game-panel .game-actions button {
+  min-height: 50px;
+  transform: skew(-8deg);
+  font-size: clamp(16px, 2.5vmin, 22px);
+}
+
+#freedom #game-panel .game-actions .primary {
+  background: linear-gradient(120deg, #ee408c, #ba207d);
+  box-shadow: inset 0 -3px #7a0c4140;
+}
+
+#freedom button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+@media (hover: hover) {
+  #freedom button:enabled:hover {
+    filter: brightness(1.25);
+    translate: 0 -2px;
+  }
+}
+
+@media (max-width: 540px), (max-height: 600px) {
+  #freedom #game-panel {
+    --space: 10px;
+  }
+  #freedom #game-panel .difficulties button {
+    padding: 9px;
+  }
+  #freedom #game-panel .game-actions button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 440px) {
+  #freedom .difficulties {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  #freedom .game-actions,
+  #freedom .game-mods,
+  #freedom .game-stats {
+    gap: 5px;
+  }
+}

@@ -1,0 +1,692 @@
+import "./freedom.css";
+import { level } from "./mixer.js";
+import hitUrl from "./osu-hit-sound.mp3";
+import bundledSong from "./autoplay/freedom.mp3";
+const bundledCharts = import.meta.glob("./autoplay/*.txt", {query:"?raw",import:"default"});
+let activeMods;
+import { unzipSync, strFromU8 } from "fflate";
+import { parseChart } from "./chart.js";
+import { createRun } from "./judgement.js";
+import { drawField } from "./playfield.js";
+import { showResults } from "./results.js";
+
+const game = document.createElement("dialog");
+game.id = "freedom";
+game.setAttribute("aria-label", "FREEDOM DiVE rhythm player");
+game.innerHTML = `<canvas id="field"></canvas>
+<div id="game-hud" hidden>
+<div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>♥</span><div><i></i></div></div>
+<div id="score"></div><div id="accuracy"></div><div id="combo"></div>
+<progress id="song-progress" max="1" value="0" aria-label="Song progress"></progress>
+<div id="game-message"></div></div>
+<div id="game-panel"></div>
+<div id="results" hidden></div>
+<div id="pause-overlay" hidden>
+<h2>paused</h2>
+<div class="pause-actions">
+<button data-action="resume"><span>Continue</span></button>
+<button data-action="retry"><span>Retry</span></button>
+<button data-action="exit"><span>Quit</span></button>
+</div>
+<div id="pause-details"></div>
+</div>`;
+document.body.append(game);
+const $ = (s) => game.querySelector(s);
+const panel = $("#game-panel"),
+  hud = $("#game-hud"),
+  canvas = $("#field"),
+  ctx = canvas.getContext("2d");
+const volume = document.querySelector("#volume");
+volume.addEventListener("input", () => (audio.volume = level(1)));
+const overlay = $("#pause-overlay");
+const health = $("#health");
+const results = $("#results");
+let replay = false,
+  frames = [],
+  frameIndex = 0,
+  rating;
+let retries = 0;
+const audio = new Audio();
+export const difficulties = [
+  ["Insane", "insane", 968, 9, 424, 542, 8, 4.5, "#ef65bd"],
+  ["Extra", "extra", 1303, 9.3, 775, 526, 8.8, 5, "#8561da"],
+  ["Extreme", "extreme", 1579, 9.6, 1084, 493, 9.2, 5.5, "#5956cf"],
+  ["ENDLESS DiMENSiONS", "endless", 2009, 9.8, 1553, 454, 9.6, 6, "#383baa"],
+];
+let choice = 0,
+  speed = 1,
+  hidden = false,
+  auto = false,
+  settings,
+  chart,
+  run,
+  state,
+  raf,
+  serial = 0;
+let sounds,
+  sample,
+  media,
+  lastHit = -1;
+const file = document.createElement("input");
+file.type = "file";
+file.accept = ".osz";
+file.hidden = true;
+game.append(file);
+function requestMap(error = "") {
+  state = "import";
+  showPanel(
+    "FREEDOM DiVE↓",
+    error || "Open FrenZ396’s beatmap set 1074758.",
+    '<p class="game-help">Choose the .osz file on your device. It stays in this browser tab.</p><a style="color:var(--ice)" href="https://osu.ppy.sh/beatmapsets/1074758" target="_blank" rel="noopener">Get the beatmap ↗</a>',
+    action("exit", "Back") + action("import", "Choose .osz", true),
+  );
+}
+async function loadMap(blob) {
+  const id = serial;
+  try {
+    if (blob.size > 16000000) throw Error();
+    const bytes = await blob.arrayBuffer();
+    const hash = Array.from(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      (n) => n.toString(16).padStart(2, "0"),
+    ).join("");
+    if (
+      hash !==
+      "031a19ddde64d74230bf064f7469254824de5be6de2b27ae1eb14cd43976566c"
+    )
+      throw Error();
+    if (id !== serial || media) return;
+    const files = unzipSync(new Uint8Array(bytes));
+    const url = (name, type) =>
+      URL.createObjectURL(new Blob([files[name]], { type }));
+    media = {
+      hit: files["normal-hitnormal22.wav"],
+      charts: difficulties.map(([, key]) =>
+        strFromU8(
+          files[
+            Object.keys(files).find((name) =>
+              name.toLowerCase().includes("[" + key),
+            )
+          ],
+        ),
+      ),
+    };
+    audio.src = url("audio.mp3", "audio/mpeg");
+    if (game.open) {
+      if (musicOnly.matches) game.close();
+      else picker();
+    }
+  } catch {
+    if (id === serial && game.open)
+      requestMap(
+        "This player needs the original FREEDOM DiVE↓ archive (1074758).",
+      );
+  }
+}
+file.onchange = () => {
+  if (file.files.length) loadMap(file.files[0]);
+  file.value = "";
+};
+const pointer = { x: 256, y: 192 },
+  held = new Set(),
+  ink = [];
+let drawing = false,
+  scale,
+  ox,
+  oy;
+const keyName = (code) => code.replace(/^(Key|Digit)/, "");
+const fmt = (n) => n.toLocaleString("en-US");
+const action = (id, text, primary = false) =>
+  '<button data-action="' +
+  id +
+  '" class="' +
+  (primary ? "primary" : "") +
+  '">' +
+  text +
+  "</button>";
+const metadata = () =>
+  [
+    difficulties[choice][0],
+    speed + "×",
+    hidden ? "Hidden" : "",
+    auto ? "Autoplay" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+function stop() {
+  game.classList.remove("failing", "fall-away");
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  overlay.hidden = true;
+  results.hidden = true;
+  serial++;
+  cancelAnimationFrame(raf);
+  audio.pause();
+  held.clear();
+  drawing = false;
+  ink.length = 0;
+}
+function showPanel(title, info, body, actions) {
+  game.style.setProperty("--map-dim", 0.28);
+  game.style.setProperty("--map-blur", "0px");
+  hud.hidden = true;
+  panel.hidden = false;
+  panel.innerHTML =
+    '<p class="game-kicker">xi · mapped by FrenZ396</p><h2>' +
+    title +
+    '</h2><p class="game-info">' +
+    info +
+    "</p>" +
+    body +
+    '<div class="game-actions">' +
+    actions +
+    "</div>";
+  panel.scrollTop = 0;
+  panel.querySelector(".primary")?.focus({ preventScroll: true });
+}
+function picker(error = "") {
+  stop();
+  state = "picker";
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  showPanel(
+    "FREEDOM DiVE↓",
+    error || "222.22 BPM · 4 min 21 sec" + (activeMods.nf ? " · No Fail" : ""),
+    '<div class="difficulties">' +
+      difficulties
+        .map(
+          ([label, , count, ar], i) =>
+            '<button data-diff="' +
+            i +
+            '" aria-pressed="' +
+            (choice === i) +
+            '"><b>' +
+            label +
+            "</b><span>" +
+            fmt(count) +
+            " objects · AR " +
+            ar +
+            "</span></button>",
+        )
+        .join("") +
+      "</div>" +
+      '<p class="game-help">Aim and tap ' +
+      keyName(settings.kb1) +
+      " / " +
+      keyName(settings.kb2) +
+      (settings.disableMouse ? "" : " or either mouse button") +
+      (settings.disableTouch ? "" : ", or tap the screen") +
+      ". Hold and follow sliders. Spin around the center. Hold " +
+      keyName(settings.draw) +
+      " to draw. Esc pauses.</p>",
+    action("exit", "Back") +
+      action("play", activeMods.watch ? "Watch" : "Play", true),
+  );
+}
+let preload;
+function prepareMap() {
+  if (
+    import.meta.env.DEV &&
+    ["localhost", "127.0.0.1"].includes(location.hostname)
+  ) {
+    preload ??= fetch("/local-map", { headers: { "X-Local-Map": "1" } })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((blob) => blob && loadMap(blob))
+      .catch(() => null);
+  }
+  return preload;
+}
+const preview = new Audio();
+// PreviewTime is 164126 ms on all four bundled difficulties.
+const bundledPreviewTime = 164.126;
+export const musicOnly = matchMedia(
+  "(max-width:760px), (pointer:coarse) and (hover:none)",
+);
+export function musicLabel() {
+  return preview.paused ? "Play music" : "Pause music";
+}
+for (const name of ["play", "pause", "loadedmetadata"])
+  preview.addEventListener(name, () =>
+    game.dispatchEvent(new Event("previewchange")),
+  );
+export function togglePreview() {
+  if (!preview.paused) preview.pause();
+  else if (!previewActive || !preview.src) previewMap(true);
+  else
+    preview.play().catch(() => {
+      previewActive = false;
+    });
+}
+preview.loop = true;
+let previewActive = false;
+function previewVolume() {
+  preview.volume = level(1);
+}
+volume.addEventListener("input", previewVolume);
+export async function previewMap(selected) {
+  if (!selected) {
+    previewActive = false;
+    preview.pause();
+    return;
+  }
+  if (previewActive || game.open) return;
+  previewActive = true;
+  if (!media && import.meta.env.DEV) await prepareMap();
+  if (!previewActive || game.open) return;
+  if (!preview.src) preview.src = bundledSong;
+  preview.currentTime = bundledPreviewTime;
+  previewVolume();
+  try {
+    await preview.play();
+  } catch (error) {
+    if (error.name !== "AbortError") previewActive = false;
+  }
+}
+export function openBeatmap(prefs, index, mods, stars) {
+  rating = stars;
+  previewMap(false);
+  activeMods = mods;
+  speed = mods.speed;
+  hidden = mods.hidden;
+  auto = mods.watch;
+  retries = 0;
+  choice = index;
+  settings = prefs;
+  game.showModal();
+  return start(mods.watch);
+}
+function resize() {
+  const w = innerWidth,
+    h = innerHeight,
+    dpr = Math.min(devicePixelRatio, 2);
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  scale = Math.min(w / 600, h / 470);
+  ox = (w - 512 * scale) / 2;
+  oy = (h - 384 * scale) / 2;
+}
+window.addEventListener("resize", () => {
+  if (game.open) resize();
+});
+function hit() {
+  if (
+    !sample ||
+    !level(3) ||
+    state !== "playing" ||
+    sounds.currentTime - lastHit < 0.02
+  )
+    return;
+  lastHit = sounds.currentTime;
+  const node = sounds.createBufferSource(),
+    gain = sounds.createGain();
+  node.buffer = sample;
+  gain.gain.value = level(3) * 0.56;
+  node.connect(gain).connect(sounds.destination);
+  node.start();
+}
+async function start(watch, playback = false) {
+  stop();
+  replay = playback;
+  frameIndex = 0;
+  if (!replay) frames = [];
+  auto = watch;
+  state = "loading";
+  const id = serial;
+  showPanel(
+    "FREEDOM DiVE↓",
+    "Loading " + metadata(),
+    "",
+    action("picker", "Cancel"),
+  );
+  if (!sounds && window.AudioContext) {
+    sounds = new AudioContext();
+    fetch(hitUrl)
+      .then((response) => response.arrayBuffer())
+      .then((bytes) => sounds.decodeAudioData(bytes))
+      .catch(() => media && sounds.decodeAudioData(media.hit.slice().buffer))
+      .then((buffer) => {
+        sample = buffer;
+      })
+      .catch(() => {});
+  }
+  sounds?.resume().catch(() => {});
+  try {
+    // Manual and autoplay runs share the selected chart and audio.
+    if (!audio.src) audio.src = bundledSong;
+    const data = media ? media.charts[choice] :
+      await bundledCharts["./autoplay/" + difficulties[choice][1] + ".txt"]();
+    if (id !== serial) return;
+    chart = parseChart(data, activeMods);
+    run = createRun(chart, auto, hit);
+    resize();
+    audio.currentTime = 0;
+    audio.playbackRate = speed;
+    audio.preservesPitch = !activeMods.pitch;
+    pointer.x = 256;
+    pointer.y = 192;
+    resume();
+  } catch {
+    if (id === serial) picker("Could not load the chart. Try again.");
+  }
+}
+function resume() {
+  game.style.setProperty("--map-dim", settings.dim / 100);
+  game.style.setProperty("--map-blur", settings.blur * 0.25 + "px");
+  const id = serial;
+  overlay.hidden = true;
+  audio.volume = level(1);
+  state = "playing";
+  panel.hidden = true;
+  hud.hidden = false;
+  canvas.style.cursor = auto || replay ? "default" : "none";
+  game.focus({ preventScroll: true });
+  if (
+    settings.sensitivity !== 1 &&
+    !auto &&
+    !replay &&
+    canvas.requestPointerLock
+  ) {
+    canvas.requestPointerLock()?.catch(() => {});
+  }
+  audio.play().catch(() => {
+    if (id === serial) picker("Audio could not start. Try Play again.");
+  });
+  render();
+}
+function failSequence() {
+  state = "failing";
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  canvas.style.cursor = "default";
+  game.classList.add("failing");
+  if (settings.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    game.classList.add("fall-away");
+  const started = performance.now();
+  audio.preservesPitch = false;
+  cue(100);
+  function slowDown(now) {
+    if (state !== "failing") return;
+    const progress = Math.min(1, Math.max(0, (now - started) / 1050));
+    audio.playbackRate = Math.max(0.25, speed * (1 - progress));
+    audio.volume = level(1) * (1 - progress) ** 2;
+    if (progress === 1) summary(false);
+    else raf = requestAnimationFrame(slowDown);
+  }
+  raf = requestAnimationFrame(slowDown);
+}
+function summary(done) {
+  stop();
+  const { accuracy, failed } = run.stats;
+  state = failed ? "failed" : done ? "results" : "paused";
+  if (!done) {
+    if (failed) {
+      ctx.resetTransform();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    overlay.classList.toggle("failed", failed);
+    overlay.querySelector("h2").textContent = failed ? "failed" : "paused";
+    overlay.querySelector("[data-action=resume]").hidden = failed;
+    canvas.style.cursor = "default";
+    overlay.hidden = false;
+    $("#pause-details").innerHTML =
+      "Retry count <b>" +
+      retries +
+      "</b><br>Song progress <b>" +
+      Math.floor($("#song-progress").value * 100) +
+      "%</b><br>Accuracy <b>" +
+      accuracy.toFixed(2) +
+      "%</b>";
+    overlay.querySelector("button:not([hidden])").focus({ preventScroll: true });
+    cue(failed ? 155 : 440);
+    return;
+  }
+  canvas.style.cursor = "default";
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  hud.hidden = true;
+  game.style.setProperty("--map-dim", 0.12);
+  game.style.setProperty("--map-blur", "0px");
+  if (!replay)
+    showResults(
+      results,
+      run,
+      difficulties[choice],
+      rating,
+      activeMods,
+      retries,
+    );
+  results.hidden = false;
+  results.scrollTop = 0;
+  results.querySelector("[data-action=again]").focus({ preventScroll: true });
+}
+function render() {
+  if (state !== "playing") return;
+  const time = audio.currentTime * 1000;
+  if (replay && !auto) {
+    while (frameIndex < frames.length && frames[frameIndex][0] <= time) {
+      const [t, x, y, pressed] = frames[frameIndex++];
+      pointer.x = x;
+      pointer.y = y;
+      if (pressed === null) run.tap(t, pointer);
+      else run.update(t, pointer, pressed);
+    }
+  } else {
+    if (!auto) frames.push([time, pointer.x, pointer.y, held.size > 0]);
+    run.update(time, pointer, held.size > 0);
+  }
+  const { score, accuracy, combo, finished } = run.stats;
+  const hp = Math.ceil(run.stats.health * 10) / 10;
+  if (health.ariaValueNow !== String(hp)) {
+    health.ariaValueNow = String(hp);
+    health.style.setProperty("--hp", hp + "%");
+    health.classList.toggle("critical", hp <= 30);
+  }
+  $("#accuracy").textContent = accuracy.toFixed(2) + "%";
+  $("#combo").textContent = combo + "×";
+  $("#song-progress").value = time / chart.objects.at(-1).end;
+  $("#score").textContent = String(score).padStart(8, "0");
+  if (run.stats.failed) return failSequence();
+  if (finished || audio.ended) {
+    summary(true);
+    return;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const ratio = canvas.width / innerWidth;
+  ctx.setTransform(scale * ratio, 0, 0, scale * ratio, ox * ratio, oy * ratio);
+  drawField(ctx, chart, run, time, pointer, auto, hidden);
+  while (ink.length && time - ink[0].time > 1150) ink.shift();
+  ctx.save();
+  ctx.strokeStyle = "#ff91c7";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  for (let i = 1; i < ink.length; i++) {
+    const p = ink[i],
+      prev = ink[i - 1];
+    if (p.begin) continue;
+    ctx.globalAlpha = Math.max(0, 1 - (time - p.time) / 1150);
+    ctx.beginPath();
+    ctx.moveTo(prev.x, prev.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  const rest = chart.breaks.find(([start, end]) => start <= time && time < end);
+  $("#game-message").textContent =
+    rest ? "Break · " + Math.ceil((rest[1] - time) / 1000) + "s"
+      : time < chart.objects[0].time - chart.approach ? (auto ? "Autoplay" : "Get ready") : "";
+  raf = requestAnimationFrame(render);
+}
+let locked = false;
+document.addEventListener("pointerlockchange", () => {
+  const hadLock = locked;
+  locked = document.pointerLockElement === canvas;
+  if (locked && state !== "playing") document.exitPointerLock();
+  if (hadLock && !locked) pause();
+});
+function move(event) {
+  const mouse = !event.pointerType || event.pointerType === "mouse";
+  if (mouse && locked) {
+    if (event.type !== "mousemove") return;
+    pointer.x = Math.max(
+      -ox / scale,
+      Math.min(
+        (innerWidth - ox) / scale,
+        pointer.x + (event.movementX * settings.sensitivity) / scale,
+      ),
+    );
+    pointer.y = Math.max(
+      -oy / scale,
+      Math.min(
+        (innerHeight - oy) / scale,
+        pointer.y + (event.movementY * settings.sensitivity) / scale,
+      ),
+    );
+  } else {
+    // When pointer lock is unavailable, retain reach at low sensitivity.
+    const axis = (pos, half) => {
+      const delta = pos - half;
+      const factor = mouse ? settings.sensitivity : 1;
+      const edge = Math.max(0, (2 * Math.abs(delta)) / half - 1);
+      return (
+        Math.max(
+          -half,
+          Math.min(half, delta * (factor + Math.max(0, 1 - factor) * edge)),
+        ) / scale
+      );
+    };
+    pointer.x = 256 + axis(event.clientX, innerWidth / 2);
+    pointer.y = 192 + axis(event.clientY, innerHeight / 2);
+  }
+  if (drawing) ink.push({ ...pointer, time: audio.currentTime * 1000 });
+}
+function press(key) {
+  if (held.has(key) || replay || auto) return;
+  held.add(key);
+  const t = audio.currentTime * 1000;
+  frames.push([t, pointer.x, pointer.y, null]);
+  run.tap(t, pointer);
+}
+canvas.onpointermove = (event) => {
+  if (state === "playing" && !replay) move(event);
+};
+canvas.onmousemove = (event) => {
+  if (locked && state === "playing" && !replay) move(event);
+};
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.onpointerdown = (e) => {
+  if (state !== "playing" || replay) return;
+  if (!locked) canvas.setPointerCapture(e.pointerId);
+  move(e);
+  if (e.pointerType !== "mouse") {
+    e.preventDefault();
+    if (!settings.disableTouch) press("touch" + e.pointerId);
+  }
+};
+canvas.onmousedown = (e) => {
+  if (
+    state === "playing" &&
+    !settings.disableMouse &&
+    !replay &&
+    (e.button === 0 || e.button === 2)
+  ) {
+    e.preventDefault();
+    move(e);
+    press("mouse" + e.button);
+  }
+};
+window.addEventListener("mouseup", (e) => held.delete("mouse" + e.button));
+canvas.onpointerup = canvas.onpointercancel = (e) =>
+  held.delete("touch" + e.pointerId);
+game.addEventListener("keydown", (e) => {
+  if (state !== "playing" || replay || e.ctrlKey || e.altKey || e.metaKey)
+    return;
+  if (e.code === settings.draw) {
+    e.preventDefault();
+    if (!drawing)
+      ink.push({ ...pointer, begin: true, time: audio.currentTime * 1000 });
+    drawing = true;
+  } else if ([settings.kb1, settings.kb2].includes(e.code)) {
+    e.preventDefault();
+    if (!e.repeat) press(e.code);
+  }
+});
+window.addEventListener("keyup", (e) => {
+  held.delete(e.code);
+  if (e.code === settings?.draw) drawing = false;
+});
+function cue(freq) {
+  if (!sounds || !level(2)) return;
+  const osc = sounds.createOscillator(),
+    gain = sounds.createGain(),
+    now = sounds.currentTime;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(level(2) * 0.1, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+  osc.connect(gain).connect(sounds.destination);
+  osc.start();
+  osc.stop(now + 0.15);
+}
+function pause() {
+  if (state === "playing" || state === "failing") summary(false);
+}
+window.addEventListener("blur", pause);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pause();
+});
+game.oncancel = (e) => {
+  e.preventDefault();
+  if (state === "playing" || state === "failing") pause();
+  else if (state === "paused") resume();
+  else if (state === "failed") game.close();
+  else if (
+    state === "results" &&
+    results.querySelector('[aria-pressed="true"]')
+  )
+    results.querySelector('[aria-pressed="true"]').click();
+  else if (state === "picker" || state === "import" || state === "results")
+    game.close();
+  else picker();
+};
+game.onclose = () => {
+  game.dispatchEvent(new CustomEvent("chartchange", { detail: choice }));
+  state = "closed";
+  frames = [];
+  stop();
+};
+panel.onclick =
+  overlay.onclick =
+  results.onclick =
+    (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.diff !== undefined) {
+        choice = Number(b.dataset.diff);
+        panel
+          .querySelectorAll("[data-diff]")
+          .forEach((btn) => btn.setAttribute("aria-pressed", btn === b));
+        return;
+      }
+      switch (b.dataset.action) {
+        case "again":
+          retries = 0;
+          return start(auto);
+        case "replay":
+          return start(auto, true);
+        case "import":
+          return file.click();
+        case "play":
+          retries = 0;
+          return start(activeMods.watch);
+        case "resume":
+          if (state !== "paused") return;
+          cue(660);
+          return resume();
+        case "retry":
+          retries++;
+          cue(780);
+          return start(auto, replay);
+        case "picker":
+          return picker();
+        case "exit":
+          return game.close();
+      }
+    };

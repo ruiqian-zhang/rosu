@@ -1,0 +1,166 @@
+import "./results.css";
+import {
+  createElement,
+  ChevronLeft,
+  ChartColumn,
+  Trophy,
+  Folder,
+  Film,
+  RotateCw,
+} from "lucide";
+
+const fmt = (n) => n.toLocaleString("en-US");
+const date = (t) =>
+  new Date(t).toLocaleString(undefined, {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+const card = (title, value, sub = "", color = "") =>
+  `<div style="--tone:${color}"><span><b>${title}</b>${value}<small>${sub}</small></span></div>`;
+function leaderboard(key, entry) {
+  let scores = [];
+  try {
+    scores = JSON.parse(localStorage.getItem(key) || "[]");
+    if (entry) {
+      scores.push(entry);
+      scores.sort((a, b) => b.score - a.score);
+      scores = scores.slice(0, 10);
+      localStorage.setItem(key, JSON.stringify(scores));
+    }
+  } catch {
+    scores = entry ? [entry] : [];
+  }
+  return (
+    scores
+      .map(
+        (s, i) =>
+          `<div><b>#${i + 1}</b> ${date(s.time)} <strong>${fmt(Number(s.score))} · ${Number(s.accuracy).toFixed(2)}%</strong></div>`,
+      )
+      .join("") || "Complete a manual run to record a score."
+  );
+}
+
+export function showResults(root, run, [name, id], rating, mods, retries) {
+  const { score, accuracy, maxCombo, counts } = run.stats;
+  const all = run.objects,
+    total = all.length,
+    hits = total - counts[0];
+  const [grade, tone] =
+    accuracy === 100
+      ? ["SS", "#ff59ba"]
+      : accuracy >= 95 && !counts[0]
+        ? ["S", "#16d6da"]
+        : accuracy >= 90
+          ? ["A", "#82d926"]
+          : accuracy >= 80
+            ? ["B", "#56baff"]
+            : accuracy >= 70
+              ? ["C", "#cc82ff"]
+              : ["D", "#ff5b69"];
+  const coverage = (label, items) =>
+    card(
+      label,
+      fmt(items.filter((o) => o.grade > 0).length),
+      " / " + fmt(items.length),
+    );
+  const offsets = all
+    .filter((o) => o.offset != null)
+    .map((o) => o.offset / mods.speed);
+  const avg = offsets.reduce((x, y) => x + y, 0) / offsets.length;
+  const time = Date.now();
+  const ranks = leaderboard(
+    "rui.results." + id,
+    mods.watch ? null : { time, score, accuracy },
+  );
+  const tags = [
+    mods.watch && "Autoplay",
+    mods.easy && "Easy",
+    mods.nf && "No Fail",
+    mods.hard && "Hard Rock",
+    mods.hidden && "Hidden",
+    mods.mirror && "Mirror",
+    mods.speed !== 1 && mods.speed + "×",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  root.style.setProperty("--grade", tone);
+  root.innerHTML = `
+ <div class="report">
+ <div class="report-map"><strong>LOCAL</strong> ${tags}<h1>FREEDOM DiVE↓</h1>xi
+ <div><strong>★ ${rating.toFixed(2)}</strong> <b>${name}</b> mapped by FrenZ396</div></div>
+ <div class="report-user"><span class="avatar"></span><span><b>${mods.watch ? "Autoplay" : "Mckray"}</b>Achieved on ${date(time)}</span></div>
+ <div class="report-score" aria-label="Score"><span>${fmt(score)}</span></div>
+ <div class="metrics">${card("Accuracy", accuracy.toFixed(2) + "%")}${card("Max combo", fmt(maxCombo), " / " + fmt(total) + "×")}${card("Hit rate", ((100 * hits) / total).toFixed(2) + "%")}</div>
+ <div class="metrics grades">${[300, 100, 50, 0].map((v, i) => card(["Great", "Ok", "Meh", "Miss"][i], fmt(counts[v]), "", ["#71d8ff", "#a5d82c", "#ffd74b", "#ff435b"][i])).join("")}</div>
+ <div class="metrics breakdown">${coverage(
+   "Circles",
+   all.filter((o) => !o.path && !o.spinner),
+ )}${coverage(
+   "Sliders",
+   all.filter((o) => o.path),
+ )}${coverage(
+   "Spinners",
+   all.filter((o) => o.spinner),
+ )}${card("Retries", retries)}</div>
+ </div>
+ <div class="grade-panel">
+ <svg viewBox="0 0 240 240" role="img" aria-label="Grade ${grade}">
+ <defs><linearGradient id="letter" x2="0" y2="1"><stop stop-color="var(--grade)"/><stop offset="1" stop-color="color-mix(in srgb,var(--grade),black 46%)"/></linearGradient></defs>
+ <g fill="none" stroke-linecap="round" stroke-width="11" transform="rotate(-90 120 120)">
+ <circle cx="120" cy="120" r="108" stroke="#ffffff22"/>
+ ${[
+   [0, 69, "#ff5e5c"],
+   [69, 79, "#ff9758"],
+   [79, 89, "#ebbb38"],
+   [89, 95, "#85dc29"],
+   [95, 100, tone],
+ ]
+   .map(([a, b, c]) =>
+     accuracy > a
+       ? `<circle pathLength="100" cx="120" cy="120" r="108" stroke="${c}" stroke-dasharray="${Math.min(b, accuracy) - a} 100" stroke-dashoffset="-${a}"/>`
+       : "",
+   )
+   .join("")}
+ </g><text x="120" y="122" dominant-baseline="central" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="${grade === "SS" ? 111 : 176}" fill="url(#letter)" stroke="white" stroke-width="3">${grade}</text></svg>
+ <div hidden class="extra" id="rank-list"><h3>Local ranking</h3>${ranks}</div>
+ <div hidden class="extra" id="extra-stats"><h3>More statistics</h3>
+ <div>Objects hit <strong>${fmt(hits)} / ${fmt(total)}</strong></div>
+ <div>Perfect hits <strong>${((100 * counts[300]) / total).toFixed(2)}%</strong></div>
+ <div>Early taps <strong>${offsets.filter((n) => n < 0).length}</strong></div>
+ <div>Late taps <strong>${offsets.filter((n) => n > 0).length}</strong></div>
+ <div>Mean offset <strong>${offsets.length ? avg.toFixed(1) + " ms" : "—"}</strong></div></div>
+ </div>
+ <div class="result-actions"></div>`;
+  const bar = root.querySelector(".result-actions");
+  const tabs = [];
+  for (const [action, label, icon] of [
+    ["exit", "Back", ChevronLeft],
+    ["rank-list", "Ranking", Trophy],
+    ["extra-stats", "More statistics", ChartColumn],
+    ["picker", "Catalogue", Folder],
+    ["replay", "Watch replay", Film],
+    ["again", "Play again", RotateCw],
+  ]) {
+    const b = document.createElement("button");
+    b.dataset.action = action;
+    const span = document.createElement("span");
+    span.append(createElement(icon), label);
+    b.append(span);
+    bar.append(b);
+    const panel = root.querySelector("#" + action);
+    if (!panel) continue;
+    tabs.push([b, panel]);
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => {
+      const open = panel.hidden;
+      for (const [btn, p] of tabs) {
+        p.hidden = !open || panel !== p;
+        btn.setAttribute("aria-pressed", !p.hidden);
+      }
+      root.querySelector(".grade-panel svg").style.display = open
+        ? "none"
+        : "block";
+      if (open) panel.scrollIntoView({ block: "nearest" });
+    };
+  }
+}
