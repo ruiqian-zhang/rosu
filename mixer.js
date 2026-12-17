@@ -3,8 +3,10 @@ const channels = ["Master", "Music", "Effect", "Hitsound"];
 const levels = channels.map((name) =>
   Number(localStorage.getItem("mix-" + name) ?? 100),
 );
-// Give quiet settings finer control while keeping the channel balance intact.
-export const level = (i) => (Number(master.value) / 100) ** 2 * (levels[i] / 100);
+// Cap the quadratic curve at the former 50% setting, preserving channel balance.
+const maxGain = 0.5 ** 2;
+export const level = (i) =>
+  maxGain * (Number(master.value) / 100) ** 2 * (levels[i] / 100);
 const mixer = document.createElement("div");
 mixer.id = "mixer";
 mixer.innerHTML = channels
