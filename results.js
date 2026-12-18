@@ -70,7 +70,7 @@ export function showResults(root, run, [name, id], rating, mods, retries) {
   const time = Date.now();
   const ranks = leaderboard(
     "rui.results." + id,
-    mods.watch ? null : { time, score, accuracy },
+    mods.watch ? null : { time, score, accuracy, grade },
   );
   const tags = [
     mods.watch && "Autoplay",

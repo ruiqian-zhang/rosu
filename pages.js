@@ -1,25 +1,3 @@
-export const projects = [
-  [
-    "Wheel-legged biped",
-    "October 2026 · ESP32 / SimpleFOC",
-    "I worked with four teammates to integrate the robot’s electronics. Two buck converters supply the leg servos and ESP32. I drove both wheel motors with field-oriented control and checked the wheel encoders and inertial sensor over I²C.",
-  ],
-  [
-    "ECG heart monitor",
-    "November 2026 · Analog circuits",
-    "A teammate and I built a four-stage amplifier and filter circuit. We measured a total gain of 2,115 V/V and 32.7 dB of rejection at 60 Hz.",
-  ],
-  [
-    "12-key smart locker",
-    "May 2026 · Embedded C",
-    "I built a battery-powered ATmega328P controller that watches motor current. When the latch jams, the controller detects the obstruction and reverses the servo within one second.",
-  ],
-  [
-    "Microcontroller development board",
-    "March 2025 · EasyEDA",
-    "I designed the schematic and two-layer PCB for an STC89C52RC development board, then selected and sourced the components for assembly.",
-  ],
-];
 const posts = [
   [
     "How a locker knows it’s stuck",

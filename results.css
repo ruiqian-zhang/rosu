@@ -24,14 +24,14 @@
 .report-map,
 .report-user,
 .report-score {
-  background: #222a2ef0;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 3.2vh) 100%, 0 100%);
+  position: relative;
+  isolation: isolate;
   padding-left: 1vw;
 }
 .report-map {
   width: 82%;
   padding-top: 2.4vh;
-  background: #303c40e8;
+  --surface: #303c40e8;
   font: 600 2.25vmin Fredoka;
 }
 .report-map h1 {
@@ -46,7 +46,10 @@
   border-radius: 2em;
 }
 .report-map div {
-  background: #1b2023;
+  --surface: #1b2023;
+  position: relative;
+  isolation: isolate;
+  margin-right: 1.4vh;
   margin: 1vh 0 0 -1vw;
   padding: 1.25vh 2vw 1.25vh 1vw;
   color: #ffe978;
@@ -61,7 +64,7 @@
   display: flex;
   align-items: center;
   gap: 1vw;
-  background:
+  --surface:
     linear-gradient(90deg, #21282e 16%, #1f242ac7),
     url("./winter.png") center/cover;
   padding-left: 7vw;
@@ -83,26 +86,35 @@
   place-items: center;
   color: #e6f5ff;
   letter-spacing: 0.025em;
-  background: #202729fa;
+  --surface: #202729fa;
+}
+.report-map::before, .report-map div::before, .report-user::before, .report-score::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -15%;
+  background: var(--surface);
+  transform: skewX(var(--slant));
+  border-radius: var(--corner);
+  z-index: -1;
 }
 .metrics {
   display: flex;
   width: 83%;
   margin-left: 8%;
   gap: 0.45vw;
-  transform: skew(-11deg);
+  transform: skew(var(--slant));
 }
 .metrics > div {
   flex: 1;
   background: #202729;
-  border-radius: 0.5vw;
+  border-radius: var(--corner);
   padding: 1.2vh 0.85vw;
   box-shadow: 0 2px 6px #0004;
 }
 .metrics span,
 .result-actions span {
   display: block;
-  transform: skew(11deg);
+  transform: skew(var(--upright));
 }
 .metrics span {
   font-size: min(1.95vw, 3.6vh);
@@ -167,8 +179,8 @@
   content: "";
   position: absolute;
   inset: 0 -10% 0 9%;
-  transform: skew(-11deg);
-  border-radius: 2vw;
+  transform: skew(var(--slant));
+  border-radius: var(--corner);
   z-index: -1;
   background: linear-gradient(
     90deg,
@@ -222,13 +234,13 @@
   z-index: 2;
 }
 .result-actions button {
-  transform: skew(-11deg);
+  transform: skew(var(--slant));
   margin-top: -1.5vh;
   padding: 0 1vw;
   height: 6.5vh;
   min-width: 10vw;
   background: #3d4b52;
-  border-radius: 0.6vw;
+  border-radius: var(--corner);
   box-shadow: 0 3px 5px #0006;
   font-size: 1vw;
 }
@@ -313,7 +325,7 @@
   }
   .metrics > div {
     padding: 10px 2vw;
-    border-radius: 5px;
+    border-radius: var(--corner);
   }
   .metrics span {
     font-size: 4vw;
@@ -344,7 +356,7 @@
     width: 100%;
     font-size: 12px;
     border: none;
-    border-radius: 5px;
+    border-radius: var(--corner);
   }
   .result-actions button span svg {
     display: none;

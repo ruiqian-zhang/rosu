@@ -54,13 +54,13 @@ dialog#mod-picker {
   width: clamp(240px, 23vw, 450px);
   padding: 0 16px;
   gap: 10px;
-  transform: skew(-10deg);
-  border-radius: 8px;
+  transform: skew(var(--slant));
+  border-radius: var(--corner);
   background: #384639;
 }
 #mod-picker label svg {
   order: 2;
-  transform: skew(10deg);
+  transform: skew(var(--upright));
 }
 #mod-picker input {
   max-width: none;
@@ -69,7 +69,7 @@ dialog#mod-picker {
   font: inherit;
   border: none;
   background: none;
-  transform: skew(10deg);
+  transform: skew(var(--upright));
   cursor: text;
 }
 #mod-picker .mod-groups {
@@ -82,12 +82,21 @@ dialog#mod-picker {
 }
 #mod-picker .mod-group {
   flex: 1 0 max(230px, 18vw);
-  transform: skew(-10deg);
-  border-radius: 8px;
+  transform: skew(var(--slant));
+  border-radius: var(--corner);
   background: #2d372f;
   box-shadow: inset 0 0 0 2px #82948225;
   overflow: auto;
   scrollbar-width: thin;
+}
+#mod-picker .mod-groups.slicing {
+  overflow-y: hidden;
+  margin-block: -9vh -3vh;
+  padding-block: 9vh 4.2vh;
+  pointer-events: none;
+}
+#mod-picker :is(.mod-heading, .mod-toolbar, .mod-actions) {
+  z-index: 2;
 }
 #mod-picker .mod-presets {
   flex: 0 0 max(155px, 12vw);
@@ -100,14 +109,14 @@ dialog#mod-picker {
   padding: 1.8vh 16px;
   color: #10150e;
   font: 600 0.93em Comfortaa;
-  transform: skew(10deg);
+  transform: skew(var(--upright));
   margin: 0 6px;
 }
 #mod-picker h2::before {
   content: "";
   position: absolute;
   inset: 0 -6px;
-  transform: skew(-10deg);
+  transform: skew(var(--slant));
   background:
     repeating-linear-gradient(
       60deg,
@@ -117,14 +126,14 @@ dialog#mod-picker {
     ),
     var(--accent);
   z-index: -1;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--corner) var(--corner) 0 0;
 }
 #mod-picker .mod-group button {
   width: calc(100% - 16px);
   margin: 8px;
   padding: 6px 10px;
   min-height: 46px;
-  border-radius: 7px;
+  border-radius: var(--corner);
   gap: 8px;
   background: #445347;
   box-shadow: inset 0 -2px #ffffff12;
@@ -145,7 +154,7 @@ dialog#mod-picker {
   display: flex;
   align-items: center;
   gap: 12px;
-  transform: skew(10deg);
+  transform: skew(var(--upright));
 }
 #mod-picker .mod-group button > span {
   width: 100%;
@@ -187,9 +196,9 @@ dialog#mod-picker {
   height: clamp(54px, 7vh, 90px);
 }
 #mod-picker .mod-actions button {
-  transform: skew(-10deg);
+  transform: skew(var(--slant));
   background: #39463a;
-  border-radius: 8px;
+  border-radius: var(--corner);
   height: 90%;
   min-width: 14vw;
   padding: 0 12px;
@@ -209,7 +218,7 @@ dialog#mod-picker {
   gap: 1vw;
   padding: 12px;
   background: #324037;
-  border-radius: 8px;
+  border-radius: var(--corner);
   font: 600 1em Fredoka;
 }
 #mod-picker .mod-stats {
@@ -231,16 +240,6 @@ dialog#mod-picker {
   #mod-picker .mod-groups {
     padding-inline: 10vw;
     gap: 10px;
-  }
-  #mod-picker .mod-group {
-    transform: skew(-4deg);
-  }
-  #mod-picker .mod-group button > span,
-  #mod-picker h2 {
-    transform: skew(4deg);
-  }
-  #mod-picker h2::before {
-    transform: skew(-4deg);
   }
 }
 @media (max-width: 600px) {

@@ -1,0 +1,223 @@
+#byline {
+  font: 600 clamp(14px, 1.05vw, 20px) Fredoka;
+}
+#meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0;
+  color: #dceaf0;
+  font-size: clamp(12px, 0.94vw, 18px);
+}
+#meta-line > * {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0.45em 0.7em;
+}
+#meta-line > *::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #10151950;
+  transform: skewX(var(--slant));
+  border-radius: var(--corner);
+}
+#favorite {
+  min-width: 48px;
+  color: white;
+}
+#favorite:is(:hover, :focus-visible)::before {
+  background: #ffffff24;
+}
+#favorite[aria-pressed="true"] {
+  color: var(--pink);
+}
+#meta-line svg {
+  width: 1.22em;
+  height: 1.22em;
+}
+#library.empty #meta-line {
+  display: none;
+}
+#library .map-name {
+  margin: 0;
+}
+#library #category {
+  font-family: Fredoka;
+}
+#library .summary {
+  padding-top: 1.2dvh;
+}
+#library #title {
+  font-weight: 400;
+  margin: 0.8dvh 0 0.2dvh;
+}
+#library #stats {
+  color: #ffda66;
+  background: #21262aed;
+  padding: 0.48em 5vw 0.48em 1.2vw;
+  margin: 0 -5vw 0 -1.2vw;
+  border-radius: 0 var(--corner) 0 0;
+}
+#library #metrics {
+  margin-top: 0;
+  background: #1c2125ed;
+  padding-top: 1dvh;
+}
+#library #metrics span {
+  border: 0;
+  background: linear-gradient(to right, var(--accent, #ffd95f) 60%, #080d10 60%)
+    top left/100% 2px no-repeat;
+}
+#library.map-selected #metrics {
+  --accent: var(--map-color);
+}
+#library .transport {
+  margin: 0 6% 0 1.2vw;
+  min-height: clamp(48px, 5.8dvh, 68px);
+  font-size: clamp(12px, 0.85vw, 17px);
+  gap: 0.5vw;
+}
+#library .transport button {
+  padding: 7px 0.8vw;
+  min-height: 32px;
+}
+#library .transport svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+#library :is(#info-tab, #more-tab) {
+  background: transparent;
+  border-radius: 0;
+  padding: 7px 0 5px;
+  margin-right: 0.7vw;
+  border-bottom: 2px solid transparent;
+  color: #c4d2da;
+  text-shadow: 0 1px 4px #0009;
+}
+#library :is(#info-tab, #more-tab)[aria-pressed="true"] {
+  color: white;
+  border-color: #7adcff;
+}
+#more-tab {
+  margin-inline-end: auto !important;
+}
+#library #preview {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 clamp(12px, 0.84vw, 16px)/1.43 Comfortaa;
+}
+#preview .slab {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 84%;
+  padding: clamp(13px, 1.8dvh, 21px) 2.5vw clamp(13px, 1.8dvh, 21px) 1.2vw;
+  margin-bottom: 6px;
+  text-align: left;
+}
+#preview .slab::before {
+  content: "";
+  inset: 0 0 0 -15%;
+  position: absolute;
+  transform: skewX(var(--slant));
+  border-radius: var(--corner);
+  background: #20262bdc;
+  z-index: -1;
+}
+#preview .slab:nth-child(2) {
+  width: 80%;
+}
+#preview .slab:nth-child(3) {
+  width: 76%;
+}
+#preview b {
+  display: block;
+  font: 600 1.06em Fredoka;
+  margin-bottom: 0.23em;
+}
+#preview p {
+  margin: 0;
+  color: #d8e7ef;
+}
+.specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1em 8px;
+}
+.specs span,
+#preview .specs a {
+  color: #a4d8ec;
+  overflow-wrap: anywhere;
+}
+#preview .specs a {
+  display: inline;
+}
+#preview .specs + b {
+  margin-top: 1em;
+}
+.specs meter {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 6px;
+}
+.density {
+  display: flex;
+  align-items: end;
+  height: 8dvh;
+  gap: 1px;
+  margin-top: 12px;
+}
+.density i {
+  flex: 1;
+  min-height: 2px;
+  background: linear-gradient(#ffdd67, #ff8b44);
+  border-radius: 6px;
+}
+@media (max-width: 1000px) {
+  #preview .slab:nth-child(n) {
+    width: 91%;
+  }
+  #library .transport {
+    gap: 4px;
+    margin-block: 6px;
+  }
+}
+@media (max-width: 760px) {
+  #library #byline,
+  #library #meta-line span,
+  #library #info-tab,
+  #library #more-tab {
+    display: none;
+  }
+  #library #stats {
+    margin: 3px 0 0;
+    padding: 0;
+    background: none;
+  }
+  #library #meta-line {
+    display: inline-flex;
+    margin: 0 6px 0 0;
+    vertical-align: middle;
+  }
+  #library.empty #meta-line {
+    display: none;
+  }
+  #library #stats {
+    display: inline-block;
+    vertical-align: middle;
+  }
+  #library .transport {
+    margin: 0;
+  }
+  #library .transport button {
+    padding: 7px;
+  }
+}

@@ -94,8 +94,8 @@
 #freedom .pause-actions button {
   position: relative;
   overflow: hidden;
-  transform: skew(-11deg);
-  border-radius: 0.65vmin;
+  transform: skew(var(--slant));
+  border-radius: var(--corner);
   background: #8bb000;
   color: white;
   font: 600 clamp(17px, 3vmin, 40px) Fredoka;
@@ -108,7 +108,7 @@
   content: "";
   position: absolute;
   inset: 0 -5%;
-  transform: skew(11deg);
+  transform: skew(var(--upright));
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='150'%3E%3Cpath d='M0 80L76 -48L152 80Z M15 58L91 -70L167 58Z M270 170L350 32L430 170Z M290 180L370 42L450 180Z M360 30L415 -65L470 30Z' stroke='white' stroke-width='3' fill='none' opacity='.18'/%3E%3C/svg%3E")
     0 50% / 44vmin auto;
 }
@@ -132,7 +132,7 @@
 }
 .pause-actions span {
   display: inline-block;
-  transform: skew(11deg);
+  transform: skew(var(--upright));
 }
 #pause-details {
   font: 400 clamp(13px, 1.8vmin, 24px)/1.35 Comfortaa;

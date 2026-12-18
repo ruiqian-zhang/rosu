@@ -333,7 +333,8 @@ dialog#freedom {
 
 #freedom #game-panel .game-actions button {
   min-height: 50px;
-  transform: skew(-8deg);
+  border-radius: var(--corner);
+  transform: skew(var(--slant));
   font-size: clamp(16px, 2.5vmin, 22px);
 }
 

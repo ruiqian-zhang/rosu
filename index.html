@@ -167,19 +167,26 @@
     <div id="library" hidden>
       <div class="details" aria-live="polite">
         <div class="summary">
+          <div class="summary-inner">
           <small id="category"></small>
           <h2 id="title"></h2>
+            <div id="byline"></div>
+            <div id="meta-line">
+              <button id="favorite" aria-label="Favorite">
+                <i data-lucide="heart"></i>
+              </button>
+            </div>
           <div id="stats"></div>
           <div id="metrics"></div>
+          </div>
         </div>
         <div class="transport">
+          <button id="info-tab">Details</button>
+          <button id="more-tab">Build notes</button>
           <button id="open-project"></button>
           <button id="watch-chart" hidden>Watch autoplay</button>
-          <button id="favorite" title="Favorite">
-            <i data-lucide="heart"></i>
-          </button>
         </div>
-        <p id="preview"></p>
+        <div id="preview"></div>
       </div>
       <div class="collection">
         <div class="filters">

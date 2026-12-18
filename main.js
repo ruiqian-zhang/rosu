@@ -48,7 +48,11 @@ import {
   CircleDashed,
   ChartNoAxesColumn,
 } from "lucide";
-import { pages, projects } from "./pages";
+import { pages } from "./pages";
+import { projectData } from "./project-data.js";
+import { projectImages } from "./project-images.js";
+import { openProjectPanel } from "./project-panel.js";
+import { renderDetails } from "./selector.js";
 const $ = (s) => document.querySelector(s);
 const icons = {
   Copy,
@@ -628,19 +632,25 @@ document.addEventListener("click", (e) => {
   if (el?.dataset.page) openPage(el.dataset.page);
   if (el?.dataset.project != null) {
     const i = +el.dataset.project;
-    if (i === project) showProject();
-    else selectProject(i);
+    const selected = i === project;
+    if (!selected) selectProject(i);
+    else if (i === beatmapIndex) showProject();
   }
   if (el?.id === "print") window.print();
   if (el?.id === "close" || e.target === modal) modal.close();
 });
 
-const favorites = new Set(
-  JSON.parse(localStorage.getItem("projectFavorites") || "[]"),
-);
-
-let project = 0;
+const projects = Object.entries(projectData).map(([key, data]) => ({
+  ...data, key, image: projectImages[key],
+}));
 const beatmapIndex = projects.length;
+const legacyOrder = ["Wheel-legged biped", "ECG heart monitor", "12-key smart locker",
+  "Microcontroller development board", "FREEDOM DiVE↓"];
+const favorites = new Set(
+  JSON.parse(localStorage.getItem("projectFavorites") || "[]")
+    .map((id) => typeof id === "number" ? legacyOrder[id] : id),
+);
+let project = 0;
 let selectedMap = 0;
 let mods = {
   nf: false,
@@ -668,52 +678,16 @@ function activeMods() {
 }
 // Base star ratings calculated from set 1074758 with rosu-pp-js 4.0.1.
 const stars = [5.33, 6.5, 7.36, 7.97];
-projects.push([
-  "FREEDOM DiVE↓",
-  "January 2021 · xi",
-  "Play FrenZ396’s four difficulties or watch the chart in autoplay.",
-]);
-
-const categories = [
-  "Robotics",
-  "Analog circuits",
-  "Embedded systems",
-  "PCB design",
-  "Rhythm game",
-];
-const facts = [
-  [
-    ["Controller", "ESP32"],
-    ["Power", "2 converters"],
-    ["Motors", "BLDC"],
-    ["Feedback", "I²C"],
-  ],
-  [
-    ["Stages", "4"],
-    ["Gain", "2,115 V/V"],
-    ["Notch", "60 Hz"],
-    ["Rejection", "32.7 dB"],
-  ],
-  [
-    ["Controller", "ATmega328P"],
-    ["Keypad", "12 keys"],
-    ["Power", "9 V"],
-    ["Recovery", "≤ 1 s"],
-  ],
-  [
-    ["Chip", "STC89C52RC"],
-    ["PCB", "2 layers"],
-    ["Pins", "51"],
-    ["Design", "EasyEDA"],
-  ],
-  [
-    ["Artist", "xi"],
-    ["Mapper", "FrenZ396"],
-    ["BPM", "222.22"],
-    ["Maps", "4"],
-  ],
-];
-for (const name of categories) $("#group").add(new Option(name, name));
+projects.push({
+  key: "FREEDOM DiVE↓",
+  title: "FREEDOM DiVE↓",
+  category: "Rhythm game",
+  tag: "January 2021 · xi",
+  summary: "Play FrenZ396’s four difficulties or watch the chart in autoplay.",
+  facts: [["Artist", "xi"], ["Mapper", "FrenZ396"], ["BPM", "222.22"], ["Maps", "4"]],
+});
+for (const name of new Set(projects.map((p) => p.category)))
+  $("#group").add(new Option(name, name));
 function updateProject() {
   const matches = visibleProjects();
   const empty = !matches.length;
@@ -723,21 +697,22 @@ function updateProject() {
   $("#matches").textContent =
     matches.length + (matches.length === 1 ? " match" : " matches");
   if (!empty && !matches.includes(project)) project = matches[0];
-  const [name, tag, description] = projects[project];
+  const { title: name, tag, category, facts } = projects[project];
   $("#title").textContent = empty ? "No matching projects" : name;
-  $("#category").textContent = empty ? "PROJECT SELECT" : categories[project];
+  $("#category").textContent = empty ? "PROJECT SELECT" : category;
+  $("#byline").textContent = empty ? "" : project === beatmapIndex ? "xi" : "Ruiqian Zhang";
   $("#stats").textContent = empty
     ? "Change the search or filters to continue."
-    : tag;
+    : tag.split(" · ")[1];
   $("#metrics").innerHTML = empty
     ? ""
-    : facts[project]
+    : facts.slice(0, 4)
         .map(
           ([label, value]) => "<span>" + label + "<b>" + value + "</b></span>",
         )
         .join("");
-  $("#preview").textContent = empty ? "" : description.split(/(?<=\.) /)[0];
   const playable = !empty && project === beatmapIndex;
+  if (!empty) renderDetails(projects[project], playable ? difficulties[selectedMap] : null, mods.speed);
   $("#mods").hidden = playable && musicOnly.matches;
   $("#watch-chart").hidden = !playable || musicOnly.matches || mods.watch;
   $("#library").classList.toggle("map-selected", playable);
@@ -746,17 +721,13 @@ function updateProject() {
     : "Toggle favorites only";
   previewMap(playable && screen === "projects");
   if (playable) {
-    const [label, , count, ar, circles, sliders, od, hp, color] =
+    const [label, , , ar, circles, sliders, od, hp, color] =
       difficulties[selectedMap];
     $("#library").style.setProperty("--map-color", color);
     $("#matches").textContent =
       matches.length === 1 ? "4 difficulties" : $("#matches").textContent;
     $("#stats").innerHTML =
-      "xi · 04:21 · " +
-      Math.round(222.22 * mods.speed) +
-      " BPM · " +
-      count.toLocaleString("en-US") +
-      ' objects<div class="map-name"><strong>★ ' +
+      '<div class="map-name"><strong>★ ' +
       stars[selectedMap].toFixed(2) +
       "</strong><b>" +
       label +
@@ -786,16 +757,10 @@ function updateProject() {
           "</b></span>",
       )
       .join("");
-    $("#preview").textContent =
-      "Aim and tap " +
-      keyName(settings.kb1) +
-      " / " +
-      keyName(settings.kb2) +
-      (settings.disableMouse ? "" : " or either mouse button") +
-      ". Watch autoplay to see a full run with the selected mods.";
     chartRows.forEach((row, i) =>
       row.setAttribute("aria-pressed", i === selectedMap),
     );
+    refreshGrades();
   }
   $("#open-project").textContent = playable
     ? (mods.watch ? "Watch " : "Play ") + difficulties[selectedMap][0]
@@ -804,7 +769,10 @@ function updateProject() {
     "aria-label",
     playable ? (mods.watch ? "Watch selected difficulty" : "Play selected difficulty") : "Open selected project",
   );
-  $("#favorite").setAttribute("aria-pressed", favorites.has(project));
+  $("#favorite").setAttribute("aria-pressed", favorites.has(projects[project].key));
+  $("#favorite").title = favorites.has(projects[project].key)
+    ? "Remove from favorites"
+    : "Favorite this " + (playable ? "beatmap" : "project");
   syncPreviewControl();
   listProjects(matches);
 }
@@ -813,7 +781,6 @@ function syncPreviewControl() {
     return;
   $("#open-project").textContent = musicLabel();
   $("#music-disc").setAttribute("aria-label", musicLabel());
-  $("#preview").textContent = "xi · FREEDOM DiVE↓";
 }
 $("#freedom").addEventListener("previewchange", syncPreviewControl);
 musicOnly.addEventListener("change", () => {
@@ -826,20 +793,20 @@ function visibleProjects() {
     .map((_, i) => i)
     .filter(
       (i) =>
-        (!$("#group").value || categories[i] === $("#group").value) &&
-        [categories[i], ...projects[i], ...facts[i].flat()]
+        (!$("#group").value || projects[i].category === $("#group").value) &&
+        [projects[i].key, projects[i].category, projects[i].title, projects[i].tag, projects[i].summary, ...(projects[i].tools ?? []), ...projects[i].facts.flat()]
           .join(" ")
           .toLowerCase()
           .includes(query) &&
-        (sort !== "Favorites" || favorites.has(i)),
+        (sort !== "Favorites" || favorites.has(projects[i].key)),
     );
   if (sort === "Title")
-    ids.sort((a, b) => projects[a][0].localeCompare(projects[b][0]));
+    ids.sort((a, b) => projects[a].title.localeCompare(projects[b].title));
   if (sort === "Newest")
     ids.sort(
       (a, b) =>
-        Date.parse(projects[b][1].split(" · ")[0]) -
-        Date.parse(projects[a][1].split(" · ")[0]),
+        Date.parse(projects[b].tag.split(" · ")[0]) -
+        Date.parse(projects[a].tag.split(" · ")[0]),
     );
   return ids;
 }
@@ -851,14 +818,27 @@ function selectMap(index) {
   chartRows[index].focus({ preventScroll: true });
 }
 $("#freedom").addEventListener("chartchange", (e) => {
-  if (selectedMap !== e.detail) {
+  if (project === beatmapIndex && screen === "projects") {
     selectedMap = e.detail;
     updateProject();
-  } else
-    previewMap(
-      screen === "projects" && $("#library").classList.contains("map-selected"),
-    );
+  }
 });
+function refreshGrades() {
+  chartRows.forEach((row, i) => {
+    const badge = row.querySelector(".chart-grade");
+    const id = difficulties[i][1];
+    let grade;
+    try {
+      grade = JSON.parse(localStorage.getItem("rui.results." + id))?.[0]?.grade;
+    } catch {
+      // Old or invalid records may not have a grade.
+    }
+    badge.hidden = !["SS", "S", "A", "B", "C", "D"].includes(grade);
+    badge.textContent = badge.hidden ? "" : grade;
+    badge.dataset.grade = badge.textContent;
+    row.classList.toggle("graded", !badge.hidden);
+  });
+}
 const chartRows = difficulties.map(([label, , , , , , , , color], index) => {
   const row = document.createElement("button");
   row.style.setProperty("--accent", color);
@@ -868,7 +848,7 @@ const chartRows = difficulties.map(([label, , , , , , , , color], index) => {
     return '<i style="--fill:' + fraction.toFixed(2) + '"></i>';
   }).join("");
   row.innerHTML =
-    "<span><b>" +
+    '<em class="chart-grade" hidden></em><span><b>' +
     label +
     "</b> mapped by FrenZ396</span><small><strong>★ " +
     stars[index].toFixed(2) +
@@ -878,38 +858,45 @@ const chartRows = difficulties.map(([label, , , , , , , , color], index) => {
   row.onclick = () => selectMap(index);
   return row;
 });
-const rows = projects.map(([title, tag], i) => {
+const rows = projects.map(({ title, tag, image }, i) => {
   const button = document.createElement("button");
   button.dataset.project = i;
-  button.style.setProperty("--hue", [250, 186, 332, 84, 320][i]);
-  button.style.setProperty(
-    "--crop",
-    ["0% 20%", "100% 30%", "0% 85%", "100% 85%", "center"][i],
-  );
+  if (image) button.style.setProperty("--project-image", 'url("' + image + '")');
+  const entry = document.createElement("div");
   button.innerHTML =
     '<span class="tab">›</span><span class="row-art"><b>' +
     title +
     "</b><span>" +
-    categories[i] +
+    projects[i].category +
     "</span><small>" +
     tag.split(" · ")[0] +
-    '</small></span><span class="project-child">' +
-    tag.split(" · ")[1] +
-    "<b>View project ›</b></span>";
+    "</small></span>";
   if (i === beatmapIndex) {
-    const entry = document.createElement("div"),
-      charts = document.createElement("div");
+    const charts = document.createElement("div");
     entry.className = "beatmap-entry";
     button.querySelector(".row-art span").textContent = "xi";
     button.querySelector(".row-art small").innerHTML =
-      "<strong>BEATMAP</strong> ◉ 4";
-    button.lastElementChild.remove();
+      '<strong>RANKED</strong><i class="mode-dot" aria-hidden="true"></i>' +
+      difficulties.map(([label, , , , , , , , color]) =>
+        '<i class="difficulty-dot" style="background:' + color + '" title="' + label + '"></i>'
+      ).join("");
     charts.className = "chart-list";
     charts.append(...chartRows);
     entry.append(button, charts);
     return entry;
   }
-  return button;
+  entry.className = "project-entry";
+  entry.style.setProperty("--hue", [250, 186, 332, 84, 320][i % 5]);
+  const child = document.createElement("button");
+  child.className = "project-child";
+  child.setAttribute("aria-haspopup", "dialog");
+  child.setAttribute("aria-label", "View project " + title);
+  child.innerHTML = tag.split(" · ")[1] + "<b>View project ›</b>";
+  child.onclick = () => {
+    if (project === i) showProject();
+  };
+  entry.append(button, child);
+  return entry;
 });
 const reset = document.createElement("button");
 reset.textContent = "Clear filters";
@@ -1048,11 +1035,10 @@ function listProjects(ids) {
   cards = ids.map((i) => {
     const row = rows[i];
     row.setAttribute("aria-current", i === project);
-    row.classList.toggle("saved", favorites.has(i));
-    if (i === beatmapIndex) {
-      row.lastElementChild.inert = i !== project;
-      row.firstElementChild.tabIndex = i === project ? 0 : -1;
-    } else row.tabIndex = i === project ? 0 : -1;
+    row.classList.toggle("saved", favorites.has(projects[i].key));
+    row.lastElementChild.inert = i !== project;
+    row.firstElementChild.tabIndex = i === project ? 0 : -1;
+    row.firstElementChild.setAttribute("aria-expanded", i === project);
     return { row, top: 0 };
   });
   stack.replaceChildren(...cards.map((card) => card.row));
@@ -1073,6 +1059,7 @@ $("#mods").onclick = () => {
           updateProject();
         },
         { cs: 4, ar, od, hp, stars: stars[selectedMap], bpm: 222.22 },
+        settings.motion,
       ),
     );
   }
@@ -1095,29 +1082,24 @@ function showProject() {
     return togglePreview();
   if (project === beatmapIndex)
     return openBeatmap(settings, selectedMap, mods, stars[selectedMap]);
-  const [name, tag, description] = projects[project];
-  pages.detail = [
-    name,
-    "<h3>" +
-      tag +
-      "</h3><p>" +
-      description +
-      '</p><button class="row" data-page="contact">Ask about this project →</button>',
-  ];
-  openPage("detail");
+  const entry = projects[project];
+  openProjectPanel({
+    ...entry,
+    motion: settings.motion,
+    favorite: favorites.has(entry.key),
+    onFavorite: () => toggleFavorite(entry),
+  });
 }
-$("#favorite").onclick = () => {
-  if (favorites.has(project)) favorites.delete(project);
-  else favorites.add(project);
-  notify(
-    projects[project][0] +
-      (favorites.has(project)
-        ? " added to favorites"
-        : " removed from favorites"),
-  );
+function toggleFavorite(entry) {
+  const saved = !favorites.has(entry.key);
+  if (saved) favorites.add(entry.key);
+  else favorites.delete(entry.key);
+  notify(entry.title + (saved ? " added to favorites" : " removed from favorites"));
   localStorage.setItem("projectFavorites", JSON.stringify([...favorites]));
   updateProject();
-};
+  return saved;
+}
+$("#favorite").onclick = () => toggleFavorite(projects[project]);
 let selectionFrame = 0;
 let selectionTarget;
 function stopSelection() {
@@ -1146,7 +1128,7 @@ function selectProject(i) {
 
   const row = rows[i];
   if (focusCard)
-    (i === beatmapIndex ? chartRows[selectedMap] : row).focus({
+    (i === beatmapIndex ? chartRows[selectedMap] : row.firstElementChild).focus({
       preventScroll: true,
     });
   if (
@@ -1219,8 +1201,8 @@ function enterProjects() {
   document.querySelectorAll(".action-tab").forEach((button, i) => {
     move(
       button,
-      "translateY(" + (25 + i * 25) + "%) skew(-11deg)",
-      "skew(-11deg)",
+      "translateY(" + (25 + i * 25) + "%) skew(var(--slant))",
+      "skew(var(--slant))",
     );
   });
   move($("#music-disc"), "scale(.25)");
@@ -1260,7 +1242,7 @@ function slideBack(library) {
 }
 const menuTips = [
   "Choose Play or tap the rui! circle to explore my projects.",
-  "Select a project twice to open its details.",
+  "Select a project, then open the highlighted row beneath it for details.",
   "Tap the heart on a project to save it, then use Mods to see your favorites.",
   "Open Browse to find my résumé, blog, and contact details.",
 ];

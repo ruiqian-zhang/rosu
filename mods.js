@@ -63,7 +63,7 @@ const groups = [
 const rates = { ht: 0.75, dc: 0.75, dt: 1.5, nc: 1.5 };
 const presetKey = "rui.mods.preset";
 
-export function openMods(initial, callback, metadata = {}) {
+export function openMods(initial, callback, metadata = {}, motion = true) {
   if (document.querySelector("#mod-picker, #freedom[open]")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "mod-picker";
@@ -197,8 +197,19 @@ export function openMods(initial, callback, metadata = {}) {
     output.textContent = "Preset saved";
   };
   load.onclick = () => restore(JSON.parse(localStorage.getItem(presetKey)));
-  function finish() {
-    if (!dialog.open) return;
+  let closing = false;
+  const animations = [];
+  async function finish() {
+    if (!dialog.open || closing) return;
+    closing = true;
+    if (animations.length) {
+      dialog.inert = true;
+      list.classList.add("slicing");
+      for (const animation of animations) animation.reverse();
+      await Promise.allSettled(
+        animations.map((animation) => animation.finished),
+      );
+    }
     dialog.close();
     dialog.remove();
     callback({ ...state });
@@ -223,4 +234,45 @@ export function openMods(initial, callback, metadata = {}) {
   refresh();
   document.body.append(dialog);
   dialog.showModal();
+  if (!motion || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // Keep every column on the same timeline, including its stagger, so a
+  // dismissal mid-entrance can retrace the exact distance already travelled.
+  const stacked = matchMedia("(max-width: 600px)").matches;
+  const columns = [...list.querySelectorAll(".mod-group")];
+  const duration = 500;
+  const stagger = 34;
+  list.classList.add("slicing");
+  columns.forEach((column, index) => {
+    const offset = (index * stagger) / duration;
+    const travel = stacked ? "12vh" : index % 2 ? "78vh" : "-78vh";
+    const angle = getComputedStyle(column).transform;
+    const start = {
+      transform: angle + " translateY(" + travel + ")",
+      opacity: 0,
+    };
+    animations.push(
+      column.animate(
+        [
+          { ...start, offset: 0 },
+          { ...start, offset, easing: "cubic-bezier(.18,.78,.22,1)" },
+          {
+            transform: angle,
+            opacity: 1,
+            offset: 1 - ((columns.length - 1 - index) * stagger) / duration,
+          },
+          { transform: angle, opacity: 1, offset: 1 },
+        ],
+        { duration },
+      ),
+    );
+  });
+  const fade = dialog.animate(
+    [{ opacity: 0 }, { opacity: 1, offset: 0.48 }, { opacity: 1 }],
+    { duration },
+  );
+  animations.push(fade);
+  fade.onfinish = () => {
+    if (!closing) list.classList.remove("slicing");
+  };
 }
