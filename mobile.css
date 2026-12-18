@@ -1265,3 +1265,31 @@
     border-radius: 12px;
   }
 }
+
+/* Phones: row images keep one size, anchored at the right edge, so the
+   list's curve reveals more or less of them instead of rescaling them on
+   every scroll frame, which phones show as flicker. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .row-art {
+    background-size: auto, 53vw auto;
+    background-position: 0 0, right center;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .row-art {
+    background-size: auto, 100vw auto;
+    background-position: 0 0, right center;
+  }
+}
+
+/* Touch screens: a finger dragging the list "hovers" each row it passes,
+   and the brightness filter that triggers makes the phone redraw the row's
+   image, which flickers. Hover looks only apply with a real pointer. */
+@media (hover: none) {
+  #projects button:hover .row-art,
+  #projects button:hover,
+  .project-child:is(:hover, :focus-visible),
+  .chart-list button:hover {
+    filter: none;
+  }
+}

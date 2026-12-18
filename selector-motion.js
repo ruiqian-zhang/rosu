@@ -7,25 +7,35 @@ export function createCarousel(list, stack, motionEnabled) {
   // whose controls float over the list. Zero unless the CSS sets it.
   let edgeTop = 0, edgeBottom = 0;
 
+  // Upright phones list rows straight (mobile.css), so skip the curve there.
+  const straight = matchMedia("(orientation: portrait) and (max-width: 760px)");
+
   function position() {
     const height = list.clientHeight;
     if (!height || !cards.length) return;
+    const curved = !straight.matches;
     const center = list.scrollTop + edgeTop + (height - edgeTop - edgeBottom) / 2;
     const arc = y => Math.min(12, 36 * ((y - center) / height) ** 2);
     let top = padding;
     for (const card of cards) {
       const { row, children, progress } = card;
       card.top = top;
-      const curve = arc(top + pitch / 2);
-      row.style.setProperty("--curve", curve + "%");
-      if (progress > 0) {
+      // Round, and skip unchanged values: every write repaints the row, and
+      // phones can blank a row's image while repainting it.
+      const curve = Math.round(arc(top + pitch / 2) * 10) / 10;
+      if (curved) setVar(row, "--curve", curve + "%");
+      if (curved && progress > 0) {
         children.forEach((child, index) => {
           const y = top + (pitch + index * stride) * progress + stride / 2;
-          child.style.setProperty("--bend", Math.max(0, arc(y) - curve) + "%");
+          setVar(child, "--bend", Math.round(Math.max(0, arc(y) - curve) * 10) / 10 + "%");
         });
       }
       top += pitch + children.length * progress * stride;
     }
+  }
+
+  function setVar(el, name, value) {
+    if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
   }
 
   function stop() {
