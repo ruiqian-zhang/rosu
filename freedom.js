@@ -153,7 +153,39 @@ const metadata = () =>
   ]
     .filter(Boolean)
     .join(" · ");
+// Firefox advances media currentTime in ~40 ms steps, which made notes move in
+// jumps and judged taps late. Between updates, extrapolate on the frame clock
+// and ease toward each new reading, never letting gameplay time run backwards.
+const clock = { live: false };
+function resetClock() {
+  clock.live = false;
+}
+function songTime() {
+  const now = performance.now(),
+    media = audio.currentTime * 1000,
+    rate = audio.playbackRate;
+  if (!clock.live || audio.paused || audio.seeking) {
+    Object.assign(clock, { live: !audio.paused, moving: false, media, rate, wall: now, seen: now, at: now, time: media });
+    return media;
+  }
+  if (media !== clock.media || rate !== clock.rate) {
+    // The reading changed somewhere between the previous call and this one.
+    const wall = clock.moving ? (clock.seen + now) / 2 : now;
+    Object.assign(clock, { moving: true, media, rate, wall });
+  }
+  clock.seen = now;
+  // Hold still until playback is seen to advance, and stop extrapolating if
+  // the media clock stalls.
+  if (!clock.moving) return (clock.at = now), (clock.time = Math.max(clock.time, media));
+  const target = media + Math.min(now - clock.wall, 120) * rate;
+  let time = clock.time + (now - clock.at) * rate;
+  const error = target - time;
+  time = Math.abs(error) > 80 ? target : time + error * (1 - Math.exp((clock.at - now) / 120));
+  clock.at = now;
+  return (clock.time = Math.max(clock.time, time));
+}
 function stop() {
+  resetClock();
   game.classList.remove("failing", "fall-away");
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   overlay.hidden = true;
@@ -422,6 +454,7 @@ function resume() {
   ) {
     canvas.requestPointerLock()?.catch(() => {});
   }
+  resetClock();
   audio.play().catch(() => {
     if (id === serial) picker("Audio could not start. Try Play again.");
   });
@@ -494,7 +527,7 @@ function summary(done) {
 }
 function render() {
   if (state !== "playing") return;
-  const time = audio.currentTime * 1000;
+  const time = songTime();
   if (replay && !auto) {
     while (frameIndex < frames.length && frames[frameIndex][0] <= time) {
       const [t, x, y, pressed] = frames[frameIndex++];
@@ -591,12 +624,12 @@ function move(event) {
     pointer.x = 256 + axis(event.clientX, innerWidth / 2);
     pointer.y = 192 + axis(event.clientY, innerHeight / 2);
   }
-  if (drawing) ink.push({ ...pointer, time: audio.currentTime * 1000 });
+  if (drawing) ink.push({ ...pointer, time: songTime() });
 }
 function press(key) {
   if (held.has(key) || replay || auto) return;
   held.add(key);
-  const t = audio.currentTime * 1000;
+  const t = songTime();
   frames.push([t, pointer.x, pointer.y, null]);
   run.tap(t, pointer);
 }
@@ -637,7 +670,7 @@ game.addEventListener("keydown", (e) => {
   if (e.code === settings.draw) {
     e.preventDefault();
     if (!drawing)
-      ink.push({ ...pointer, begin: true, time: audio.currentTime * 1000 });
+      ink.push({ ...pointer, begin: true, time: songTime() });
     drawing = true;
   } else if ([settings.kb1, settings.kb2].includes(e.code)) {
     e.preventDefault();
