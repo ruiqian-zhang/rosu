@@ -6,6 +6,7 @@ import { adjustedStats } from "./chart.js";
 import "./controls.css";
 import {
   openBeatmap,
+  openRecord,
   previewMap,
   beatmaps,
   setBeatmap,
@@ -1117,6 +1118,17 @@ $("#mods").onclick = () => {
   updateProject();
 };
 $("#preview-toggle").onclick = togglePreview;
+// A ranking entry with a saved replay opens its results screen.
+$("#preview").addEventListener("click", async (e) => {
+  const row = e.target.closest(".rank-row");
+  const set = setOf(project);
+  if (!row || row.disabled || !set) return;
+  uiCue("confirm");
+  row.disabled = true;
+  const opened = await openRecord(settings, set, selectedMap, set.stars[selectedMap], Number(row.dataset.time));
+  row.disabled = !opened;
+  if (!opened) row.title = "This replay is no longer stored in this browser";
+});
 $("#music-disc").onclick = showProject;
 $("#watch-chart").onclick = () => {
   const set = setOf(project);

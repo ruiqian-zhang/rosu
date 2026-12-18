@@ -146,6 +146,28 @@
   margin: 0;
   color: #d8e7ef;
 }
+/* Ranking entries: those with a saved replay open their results. */
+#preview .rank-row {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #d8e7ef;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#preview .rank-row:hover:not(:disabled),
+#preview .rank-row:focus-visible {
+  background: #ffffff1a;
+  color: #fff;
+}
+#preview .rank-row:disabled {
+  cursor: default;
+}
 .specs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

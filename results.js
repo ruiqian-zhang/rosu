@@ -19,6 +19,7 @@ const card = (title, value, sub = "", color = "") =>
   `<div style="--tone:${color}"><span><b>${title}</b>${value}<small>${sub}</small></span></div>`;
 function leaderboard(key, entry) {
   let scores = [];
+  let html;
   try {
     scores = JSON.parse(localStorage.getItem(key) || "[]");
     if (entry) {
@@ -30,17 +31,19 @@ function leaderboard(key, entry) {
   } catch {
     scores = entry ? [entry] : [];
   }
-  return (
+  html =
     scores
       .map(
         (s, i) =>
           `<div><b>#${i + 1}</b> ${date(s.time)} <strong>${fmt(Number(s.score))} · ${Number(s.accuracy).toFixed(2)}%</strong></div>`,
       )
-      .join("") || "Complete a manual run to record a score."
-  );
+      .join("") || "Complete a manual run to record a score.";
+  return { html, kept: scores.map((s) => s.time) };
 }
 
-export function showResults(root, run, [name, id], rating, map, mods, retries) {
+// saved: a ranking entry being reopened. It keeps its own date and is not
+// recorded again. Returns the new entry's time and the times still ranked.
+export function showResults(root, run, [name, id], rating, map, mods, retries, saved = null) {
   const { score, accuracy, maxCombo, counts } = run.stats;
   const all = run.objects,
     total = all.length,
@@ -67,10 +70,10 @@ export function showResults(root, run, [name, id], rating, map, mods, retries) {
     .filter((o) => o.offset != null)
     .map((o) => o.offset / mods.speed);
   const avg = offsets.reduce((x, y) => x + y, 0) / offsets.length;
-  const time = Date.now();
-  const ranks = leaderboard(
+  const time = saved?.time ?? Date.now();
+  const { html: ranks, kept } = leaderboard(
     "rui.results." + id,
-    mods.watch ? null : { time, score, accuracy, grade },
+    mods.watch || saved ? null : { time, score, accuracy, grade, replay: true },
   );
   const tags = [
     mods.watch && "Autoplay",
@@ -163,4 +166,5 @@ export function showResults(root, run, [name, id], rating, map, mods, retries) {
       if (open) panel.scrollIntoView({ block: "nearest" });
     };
   }
+  return { time, kept, recorded: !mods.watch && !saved };
 }

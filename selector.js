@@ -110,7 +110,10 @@ export function renderDetails(entry, map, speed) {
             ? scores
                 .map(
                   (s, i) =>
-                    `<p>#${i + 1} · ${Number(s.score).toLocaleString()} · ${Number(s.accuracy).toFixed(2)}%</p>`,
+                    // Runs saved with a replay reopen their results screen.
+                    `<button class="rank-row" data-time="${Number(s.time)}"${
+                      s.replay ? "" : ' disabled title="Recorded before replays were saved"'
+                    }>#${i + 1} · ${Number(s.score).toLocaleString()} · ${Number(s.accuracy).toFixed(2)}%</button>`,
                 )
                 .join("")
             : "<p>No records yet. Finish a manual run to save a score.</p>"),

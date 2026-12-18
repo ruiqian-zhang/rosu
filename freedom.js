@@ -12,6 +12,7 @@ import { parseChart } from "./chart.js";
 import { createRun } from "./judgement.js";
 import { drawField } from "./playfield.js";
 import { showResults } from "./results.js";
+import { saveReplay, loadReplay, pruneReplays, packFrames, unpackFrames } from "./replays.js";
 
 const game = document.createElement("dialog");
 game.id = "freedom";
@@ -480,6 +481,60 @@ export function openBeatmap(prefs, set, index, mods, stars) {
   game.showModal();
   return start(mods.watch);
 }
+// Reopen a ranked run: rebuild its judgement from the saved inputs, which
+// reproduces the original score exactly, then show its results. Watch replay
+// plays the same inputs back. Returns false when no replay was saved.
+export async function openRecord(prefs, set, index, stars, time) {
+  const id = set.difficulties[index][1];
+  let saved;
+  try {
+    saved = await loadReplay(id, time);
+  } catch {}
+  if (!saved) return false;
+  setBeatmap(set);
+  rating = stars;
+  previewMap(false, true);
+  activeMods = saved.mods;
+  speed = activeMods.speed;
+  hidden = activeMods.hidden;
+  auto = false;
+  retries = saved.retries ?? 0;
+  choice = index;
+  settings = prefs;
+  game.showModal();
+  stop();
+  state = "loading";
+  const request = serial;
+  showPanel(map.title, "Loading " + metadata(), "", action("picker", "Cancel"));
+  try {
+    const data = await chartData();
+    if (request !== serial) return true;
+    chart = parseChart(data, activeMods);
+    frames = unpackFrames(saved.frames);
+    run = createRun(chart, false);
+    const at = { x: 256, y: 192 };
+    for (const [t, x, y, held] of frames) {
+      at.x = x;
+      at.y = y;
+      if (held === null) run.tap(t, at);
+      else run.update(t, at, held);
+    }
+  } catch {
+    if (request === serial) picker("Could not load this replay.");
+    return true;
+  }
+  replay = true;
+  state = "results";
+  panel.hidden = true;
+  hud.hidden = true;
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  game.style.setProperty("--map-dim", 0.12);
+  game.style.setProperty("--map-blur", "0px");
+  showResults(results, run, map.difficulties[choice], rating, map, activeMods, retries, { time });
+  showResultsScreen();
+  return true;
+}
 function resize() {
   const w = innerWidth,
     h = innerHeight,
@@ -509,6 +564,8 @@ function hit() {
   node.connect(gain).connect(sounds.destination);
   node.start();
 }
+const chartData = () =>
+  map.media ? map.media.charts[choice] : bundledCharts[map.difficulties[choice][10]]();
 async function start(watch, playback = false) {
   stop();
   replay = playback;
@@ -540,8 +597,7 @@ async function start(watch, playback = false) {
       audio.src = song;
       audio.dataset.src = song;
     }
-    const data = media ? media.charts[choice] :
-      await bundledCharts[map.difficulties[choice][10]]();
+    const data = await chartData();
     if (id !== serial) return;
     chart = parseChart(data, activeMods);
     run = createRun(chart, auto, hit);
@@ -633,8 +689,8 @@ function summary(done) {
   hud.hidden = true;
   game.style.setProperty("--map-dim", 0.12);
   game.style.setProperty("--map-blur", "0px");
-  if (!replay)
-    showResults(
+  if (!replay) {
+    const saved = showResults(
       results,
       run,
       map.difficulties[choice],
@@ -643,6 +699,18 @@ function summary(done) {
       activeMods,
       retries,
     );
+    // Keep the inputs so the ranking entry can reopen these results and
+    // replay. Saving is best effort: the score is recorded either way.
+    if (saved.recorded) {
+      const id = map.difficulties[choice][1];
+      saveReplay(id, saved.time, { frames: packFrames(frames), mods: { ...activeMods }, retries })
+        .then(() => pruneReplays(id, saved.kept))
+        .catch(() => {});
+    }
+  }
+  showResultsScreen();
+}
+function showResultsScreen() {
   results.hidden = false;
   results.scrollTop = 0;
   results.querySelector("[data-action=again]").focus({ preventScroll: true });
