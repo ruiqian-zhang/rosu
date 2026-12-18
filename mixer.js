@@ -5,8 +5,11 @@ const levels = channels.map((name) =>
 );
 // Cap the quadratic curve at the former 50% setting, preserving channel balance.
 const maxGain = 0.5 ** 2;
+// Effects and the hitsound play through Web Audio gain nodes, so they can sit
+// above the music, which is capped by the media element's volume of 1.
+const boost = [1, 1, 2, 2];
 export const level = (i) =>
-  maxGain * (Number(master.value) / 100) ** 2 * (levels[i] / 100);
+  maxGain * (Number(master.value) / 100) ** 2 * (levels[i] / 100) * boost[i];
 const mixer = document.createElement("div");
 mixer.id = "mixer";
 mixer.innerHTML = channels
