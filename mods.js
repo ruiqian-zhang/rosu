@@ -12,10 +12,8 @@ import {
   EyeOff,
   Bot,
   FlipHorizontal2,
-  Search,
   RotateCcw,
   ChevronLeft,
-  Save,
 } from "lucide";
 
 const defaults = {
@@ -61,7 +59,6 @@ const groups = [
   ],
 ];
 const rates = { ht: 0.75, dc: 0.75, dt: 1.5, nc: 1.5 };
-const presetKey = "rui.mods.preset";
 
 export function openMods(initial, callback, metadata = {}, motion = true) {
   if (document.querySelector("#mod-picker, #freedom[open]")) return;
@@ -70,15 +67,7 @@ export function openMods(initial, callback, metadata = {}, motion = true) {
   dialog.setAttribute("aria-label", "Select mods");
   dialog.innerHTML = `
     <div class="mod-heading"><div>Mod Select<p>Choose modifiers for your next play. Back or Escape applies your changes.</p></div><button aria-label="Close">×</button></div>
-    <div class="mod-toolbar">
-      <label><input type="search" placeholder="Search..." aria-label="Search mods"></label>
-    </div>
-    <div class="mod-groups"><p hidden>No matching mods</p>
-      <div class="mod-group mod-presets" style="--accent:#ffda68"><h2>Personal Presets</h2>
-        <button data-action="save">Save preset</button>
-        <button data-action="load">Load preset</button>
-      </div>
-    </div>
+    <div class="mod-groups"></div>
     <div class="mod-actions">
       <button data-action="back"><span>Back</span></button>
       <button data-action="reset"><span>Reset mods</span></button>
@@ -88,13 +77,8 @@ export function openMods(initial, callback, metadata = {}, motion = true) {
   const find = (selector) => dialog.querySelector(selector);
   const list = find(".mod-groups");
   const output = find("output");
-  const search = find("input");
   const state = { ...defaults, ...initial };
   const buttons = new Map();
-  const load = find('[data-action="load"]');
-  load.disabled = !localStorage.getItem(presetKey);
-  find("label").prepend(createElement(Search));
-  find('[data-action="save"]').prepend(createElement(Save));
   find('[data-action="back"] span').prepend(createElement(ChevronLeft));
   find('[data-action="reset"] span').prepend(createElement(RotateCcw));
 
@@ -162,9 +146,6 @@ export function openMods(initial, callback, metadata = {}, motion = true) {
       const button = document.createElement("button");
       button.title = hint;
       button.dataset.mod = key;
-      button.dataset.search = [name, short, title, hint]
-        .join(" ")
-        .toLowerCase();
       button.innerHTML = `<span><b>${short}</b><span>${name}<em>${hint}</em></span></span>`;
       button.querySelector("b").prepend(createElement(icon));
       button.onclick = () => toggle(key);
@@ -173,30 +154,10 @@ export function openMods(initial, callback, metadata = {}, motion = true) {
     }
     list.append(group);
   }
-  function filter() {
-    const text = search.value.trim().toLowerCase();
-    for (const preset of list.querySelectorAll(".mod-presets button"))
-      preset.hidden = !!text;
-    for (const button of buttons.values())
-      button.hidden = !button.dataset.search.includes(text);
-    for (const group of list.querySelectorAll(".mod-group"))
-      group.hidden = !group.querySelector("button:not([hidden])");
-    find("p").hidden = !!list.querySelector("button:not([hidden])");
-  }
-  function restore(values) {
-    Object.assign(state, defaults, values);
-    search.value = "";
-    filter();
+  find('[data-action="reset"]').onclick = () => {
+    Object.assign(state, defaults);
     refresh();
-  }
-  search.oninput = filter;
-  find('[data-action="reset"]').onclick = () => restore(defaults);
-  find('[data-action="save"]').onclick = () => {
-    localStorage.setItem(presetKey, JSON.stringify(state));
-    load.disabled = false;
-    output.textContent = "Preset saved";
   };
-  load.onclick = () => restore(JSON.parse(localStorage.getItem(presetKey)));
   let closing = false;
   const animations = [];
   async function finish() {

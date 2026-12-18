@@ -183,8 +183,7 @@
         <div class="transport">
           <button id="info-tab">Details</button>
           <button id="more-tab">Build notes</button>
-          <button id="open-project"></button>
-          <button id="watch-chart" hidden>Watch autoplay</button>
+          <button id="preview-toggle" hidden></button>
         </div>
         <div id="preview"></div>
       </div>
@@ -231,6 +230,9 @@
         </button>
         <button class="action-tab" data-page="settings">
           <i data-lucide="settings"></i><span>Options</span>
+        </button>
+        <button id="watch-chart" class="action-tab" hidden>
+          <i data-lucide="bot"></i><span>Autoplay</span>
         </button>
         <button id="music-disc" aria-label="Open selected project">
           <canvas id="project-spectrum" width="900" height="900" aria-hidden="true"></canvas>

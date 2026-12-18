@@ -17,7 +17,7 @@ dialog#mod-picker {
 }
 #mod-picker[open] {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 #mod-picker::backdrop {
   background: none;
@@ -30,7 +30,7 @@ dialog#mod-picker {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 0 5vw;
+  margin: 0 5vw 3.5vh;
   padding: 2vh 1vw 2vh 6vw;
   background: #354f39;
   border-radius: 0 0 16px 16px;
@@ -45,49 +45,23 @@ dialog#mod-picker {
   font: bold 28px system-ui;
   width: 44px;
 }
-#mod-picker .mod-toolbar {
-  padding: 3.5vh 7vw 1.8vh;
-}
-#mod-picker label {
-  display: flex;
-  align-items: center;
-  width: clamp(240px, 23vw, 450px);
-  padding: 0 16px;
-  gap: 10px;
-  transform: skew(var(--slant));
-  border-radius: var(--corner);
-  background: #384639;
-}
-#mod-picker label svg {
-  order: 2;
-  transform: skew(var(--upright));
-}
-#mod-picker input {
-  max-width: none;
-  width: 100%;
-  padding: 12px 0;
-  font: inherit;
-  border: none;
-  background: none;
-  transform: skew(var(--upright));
-  cursor: text;
-}
 #mod-picker .mod-groups {
   display: flex;
   gap: 0.75vw;
-  overflow: auto;
-  padding: 0 6vw 1.2vh;
+  overflow: hidden auto;
+  padding: 0 max(6vw, 7vh) 1.2vh;
   overscroll-behavior: contain;
   scrollbar-color: #ffffffab transparent;
 }
 #mod-picker .mod-group {
-  flex: 1 0 max(230px, 18vw);
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: max-content;
   transform: skew(var(--slant));
   border-radius: var(--corner);
   background: #2d372f;
   box-shadow: inset 0 0 0 2px #82948225;
-  overflow: auto;
-  scrollbar-width: thin;
+  overflow: clip;
 }
 #mod-picker .mod-groups.slicing {
   overflow-y: hidden;
@@ -95,15 +69,11 @@ dialog#mod-picker {
   padding-block: 9vh 4.2vh;
   pointer-events: none;
 }
-#mod-picker :is(.mod-heading, .mod-toolbar, .mod-actions) {
+#mod-picker :is(.mod-heading, .mod-actions) {
   z-index: 2;
 }
-#mod-picker .mod-presets {
-  flex: 0 0 max(155px, 12vw);
-}
 #mod-picker h2 {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 1;
   isolation: isolate;
   padding: 1.8vh 16px;
@@ -138,12 +108,6 @@ dialog#mod-picker {
   background: #445347;
   box-shadow: inset 0 -2px #ffffff12;
   transition: background 0.14s;
-}
-#mod-picker button:disabled {
-  cursor: default;
-}
-#mod-picker .mod-presets button:disabled {
-  opacity: 0.45;
 }
 #mod-picker .mod-group button:is([aria-pressed="true"], :enabled:hover) {
   background: var(--accent);
@@ -230,6 +194,17 @@ dialog#mod-picker {
 #mod-picker output {
   color: #b8ef65;
 }
+@media (max-width: 1100px) {
+  #mod-picker .mod-group button {
+    padding-inline: 5px;
+  }
+  #mod-picker .mod-group button > span {
+    gap: 4px;
+  }
+  #mod-picker h2 {
+    padding-inline: 6px;
+  }
+}
 @media (max-width: 900px) {
   #mod-picker .mod-stats {
     display: none;
@@ -238,8 +213,7 @@ dialog#mod-picker {
     margin-left: auto;
   }
   #mod-picker .mod-groups {
-    padding-inline: 10vw;
-    gap: 10px;
+    gap: 5px;
   }
 }
 @media (max-width: 600px) {
@@ -249,10 +223,6 @@ dialog#mod-picker {
   }
   #mod-picker .mod-group {
     margin-bottom: 12px;
-  }
-  #mod-picker .mod-presets button {
-    display: inline-flex;
-    width: calc(50% - 16px);
   }
   #mod-picker .mod-actions button span {
     gap: 4px;
@@ -266,6 +236,6 @@ dialog#mod-picker {
     display: none;
   }
   #mod-picker[open] {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 }

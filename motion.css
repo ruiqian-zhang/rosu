@@ -133,8 +133,42 @@ body.motion-off .triangles {
   animation: disc-beat 540ms ease-out infinite;
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.motion-off) :is(#disc, #music-disc):hover {
+  body:not(.motion-off) {
     --hover-beat: calc(60s / 160);
+  }
+  /* Tie the left tile's negative margin to the exact width curve. */
+  main nav .tile {
+    --rebound: cubic-bezier(.17, .95, .25, 1.2);
+    transition:
+      width 500ms var(--rebound),
+      margin-left 500ms var(--rebound),
+      filter 150ms ease-out;
+  }
+  @supports (transition-timing-function: linear(0, 1)) {
+    main nav .tile {
+      --rebound: linear(0, .37 5%, .68 10%, .91 16%, 1.045 23%,
+        1.085 30%, 1.06 38%, 1.015 48%, .985 59%, .992 72%, 1 90%, 1);
+    }
+  }
+  main nav .tile span {
+    transition: scale 230ms cubic-bezier(.18, .88, .35, 1.45);
+  }
+  main nav .tile:active span {
+    scale: .93;
+    transition-duration: 60ms;
+  }
+  main nav .tile:active {
+    filter: brightness(1.15);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    body:not(.motion-off) main nav .tile:is(:hover, :focus-visible) svg {
+      animation: glyph-bounce var(--hover-beat) ease-in-out infinite;
+    }
+    main nav .tile.gear {
+      --tilt: 6deg;
+    }
+  }
+  body:not(.motion-off) :is(#disc, #music-disc):hover {
     animation: disc-flash var(--hover-beat) ease-out infinite;
   }
   :is(#disc, #music-disc):hover > *,
@@ -144,6 +178,11 @@ body.motion-off .triangles {
     animation: hover-pulse var(--hover-beat) ease-out infinite;
     transition-duration: 100ms;
   }
+}
+@keyframes glyph-bounce {
+  0%, 100% { translate: 0 0; rotate: 0deg; scale: 1; }
+  16% { translate: 0 4%; scale: 1.06 .9; }
+  48% { translate: 0 -12%; rotate: var(--tilt, -6deg); scale: .98 1.05; }
 }
 @keyframes disc-flash {
   0%, 100% { filter: brightness(1.38); }

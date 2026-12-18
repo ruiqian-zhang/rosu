@@ -117,12 +117,12 @@ export function initMenu(settings) {
     if (activeHint?.getClientRects().length) showHint(activeHint);
     else hideHint();
   });
-  nav.addEventListener("pointerdown", (event) => {
+  nav.addEventListener("click", (event) => {
     const tile = event.target.closest(".tile");
     if (!tile || !settings.motion || reduce.matches) return;
     tile.animate(
-      [{ filter: "brightness(1.65)" }, { filter: "brightness(1)" }],
-      { duration: 270, easing: "ease-out" },
+      [{ filter: "brightness(1.8)" }, { filter: "brightness(1.04)" }],
+      { duration: 800, easing: "cubic-bezier(.1, .85, .18, 1)" },
     );
   });
   // Match the circular mode symbols while retaining the site's visualizer modes.

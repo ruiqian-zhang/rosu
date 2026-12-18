@@ -249,41 +249,79 @@ for (const name of ["play", "pause", "loadedmetadata"])
     game.dispatchEvent(new Event("previewchange")),
   );
 export function togglePreview() {
-  if (!preview.paused) preview.pause();
-  else if (!previewActive || !preview.src) previewMap(true);
-  else
-    preview.play().catch(() => {
-      previewActive = false;
-    });
+  if (!previewActive) previewMap(true);
+  else if (!preview.paused) fadePreview(0, 0);
+  else playPreview(0);
 }
 preview.loop = true;
 let previewActive = false;
+let previewGain, fadeTimer, previewRequest = 0, previewLevel = 0;
 function previewVolume() {
-  preview.volume = level(1);
+  const value = level(1) * previewLevel;
+  if (previewGain) previewGain.gain.value = value;
+  else preview.volume = value;
 }
 volume.addEventListener("input", previewVolume);
-export async function previewMap(selected) {
-  if (!selected) {
-    previewActive = false;
-    preview.pause();
-    return;
+
+function fadePreview(target, duration) {
+  clearInterval(fadeTimer);
+  const start = performance.now();
+  const from = previewLevel;
+  function step() {
+    const t = duration && from !== target
+      ? Math.min(1, (performance.now() - start) / duration)
+      : 1;
+    previewLevel = from + (target - from) * t;
+    previewVolume();
+    if (t === 1) {
+      clearInterval(fadeTimer);
+      if (!target) preview.pause();
+    }
   }
-  if (previewActive || game.open) return;
-  previewActive = true;
-  if (!media && import.meta.env.DEV) await prepareMap();
-  if (!previewActive || game.open) return;
-  if (!preview.src) preview.src = bundledSong;
-  preview.currentTime = bundledPreviewTime;
+  fadeTimer = setInterval(step, 16);
+  step();
+}
+
+async function playPreview(delay) {
+  const request = ++previewRequest;
+  clearInterval(fadeTimer);
+  // Mobile browsers may ignore media element volume. Route the preview through
+  // the same unlocked Web Audio context as the interface when available.
+  const context = unlockSounds();
+  if (!previewGain && context?.state === "running") {
+    previewGain = context.createGain();
+    context.createMediaElementSource(preview).connect(previewGain).connect(context.destination);
+    preview.volume = 1;
+  }
   previewVolume();
   try {
-    await preview.play();
+    // Keep play() in the original gesture. Only the audible fade waits for
+    // selection to settle, so moving past the map doesn't produce a blip.
+    await Promise.all([preview.play(), new Promise(resolve => setTimeout(resolve, delay))]);
+    if (request === previewRequest && !preview.paused) fadePreview(1, 200);
   } catch (error) {
-    if (error.name !== "AbortError") previewActive = false;
+    if (request === previewRequest && error.name !== "AbortError") previewActive = false;
   }
+}
+
+export function previewMap(selected, immediate = false) {
+  if (selected === previewActive && !immediate) return;
+  if (!selected) {
+    previewActive = false;
+    previewRequest++;
+    fadePreview(0, immediate ? 0 : 280);
+    return;
+  }
+  if (game.open) return;
+  previewActive = true;
+  if (!media && import.meta.env.DEV) prepareMap();
+  if (!preview.src) preview.src = bundledSong;
+  if (preview.paused) preview.currentTime = bundledPreviewTime;
+  playPreview(preview.paused ? 150 : 0);
 }
 export function openBeatmap(prefs, index, mods, stars) {
   rating = stars;
-  previewMap(false);
+  previewMap(false, true);
   activeMods = mods;
   speed = mods.speed;
   hidden = mods.hidden;

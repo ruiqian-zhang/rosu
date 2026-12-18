@@ -55,10 +55,10 @@ function display(index) {
   });
   mixer.classList.add("visible");
   clearTimeout(timer);
-  timer = setTimeout(() => mixer.classList.remove("visible"), 1450);
+  timer = setTimeout(() => mixer.classList.remove("visible"), 1000);
 }
 knobs.forEach((el, i) => (el.onclick = () => set(i, levels[i] ? 0 : saved[i])));
-export function installMixer(enabled) {
+export function installMixer(enabled, tick) {
   window.addEventListener(
     "wheel",
     (e) => {
@@ -86,6 +86,7 @@ export function installMixer(enabled) {
       const step = Math.sign(total);
       total = 0;
       set(i, (i ? levels[i] : Number(master.value)) - step);
+      tick(levels[i] / 100);
     },
     { passive: false },
   );

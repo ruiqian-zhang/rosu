@@ -28,7 +28,10 @@
   color: white;
   font: 600 min(2.4vmin, 27px) Fredoka;
   box-shadow: 0 3px 16px #0004;
-  transition: background 0.15s;
+  transition: background 0.15s, scale 0.3s ease-out;
+}
+body:not(.motion-off) #mixer.visible button:hover {
+  scale: 1.05;
 }
 #mixer.visible button {
   pointer-events: auto;

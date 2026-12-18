@@ -1,6 +1,7 @@
+import { createCarousel } from "./selector-motion.js";
 import { showMusic } from "./music.js";
 import { installMixer } from "./mixer.js";
-import { installMenuSounds, menuSound } from "./sounds.js";
+import { installMenuSounds, menuSound, uiCue } from "./sounds.js";
 import { adjustedStats } from "./chart.js";
 import "./controls.css";
 import {
@@ -15,6 +16,7 @@ import "./motion.css";
 import { initAmbience } from "./ambience.js";
 import { initMenu } from "./menu.js";
 import {
+  Mail,
   Copy,
   Lightbulb,
   Keyboard,
@@ -55,6 +57,7 @@ import { openProjectPanel } from "./project-panel.js";
 import { renderDetails } from "./selector.js";
 const $ = (s) => document.querySelector(s);
 const icons = {
+  Mail,
   Copy,
   Lightbulb,
   Keyboard,
@@ -634,7 +637,7 @@ document.addEventListener("click", (e) => {
     const i = +el.dataset.project;
     const selected = i === project;
     if (!selected) selectProject(i);
-    else if (i === beatmapIndex) showProject();
+
   }
   if (el?.id === "print") window.print();
   if (el?.id === "close" || e.target === modal) modal.close();
@@ -688,11 +691,11 @@ projects.push({
 });
 for (const name of new Set(projects.map((p) => p.category)))
   $("#group").add(new Option(name, name));
-function updateProject() {
+function updateProject(animate = false) {
   const matches = visibleProjects();
   const empty = !matches.length;
   $("#library").classList.toggle("empty", empty);
-  for (const b of ["#open-project", "#favorite", "#random", "#music-disc"])
+  for (const b of ["#favorite", "#random", "#music-disc"])
     $(b).disabled = empty;
   $("#matches").textContent =
     matches.length + (matches.length === 1 ? " match" : " matches");
@@ -714,7 +717,8 @@ function updateProject() {
   const playable = !empty && project === beatmapIndex;
   if (!empty) renderDetails(projects[project], playable ? difficulties[selectedMap] : null, mods.speed);
   $("#mods").hidden = playable && musicOnly.matches;
-  $("#watch-chart").hidden = !playable || musicOnly.matches || mods.watch;
+  $("#watch-chart").hidden = !playable || musicOnly.matches;
+  $("#preview-toggle").hidden = !playable || !musicOnly.matches;
   $("#library").classList.toggle("map-selected", playable);
   $("#mods").title = playable
     ? "Beatmap mods and autoplay"
@@ -762,9 +766,6 @@ function updateProject() {
     );
     refreshGrades();
   }
-  $("#open-project").textContent = playable
-    ? (mods.watch ? "Watch " : "Play ") + difficulties[selectedMap][0]
-    : "View project";
   $("#music-disc").setAttribute(
     "aria-label",
     playable ? (mods.watch ? "Watch selected difficulty" : "Play selected difficulty") : "Open selected project",
@@ -774,12 +775,12 @@ function updateProject() {
     ? "Remove from favorites"
     : "Favorite this " + (playable ? "beatmap" : "project");
   syncPreviewControl();
-  listProjects(matches);
+  listProjects(matches, animate === true);
 }
 function syncPreviewControl() {
   if (!musicOnly.matches || !$("#library").classList.contains("map-selected"))
     return;
-  $("#open-project").textContent = musicLabel();
+  $("#preview-toggle").textContent = musicLabel();
   $("#music-disc").setAttribute("aria-label", musicLabel());
 }
 $("#freedom").addEventListener("previewchange", syncPreviewControl);
@@ -891,7 +892,12 @@ const rows = projects.map(({ title, tag, image }, i) => {
   child.className = "project-child";
   child.setAttribute("aria-haspopup", "dialog");
   child.setAttribute("aria-label", "View project " + title);
-  child.innerHTML = tag.split(" · ")[1] + "<b>View project ›</b>";
+  const { tools, facts } = projects[i];
+  const [label, value] = facts[0];
+  const stars = '<i style="--fill:1"></i>'.repeat(tools.length);
+  child.innerHTML = `<span>${tag.split(" · ")[1]}</span>
+    <small><strong>★ ${tools.length} tools</strong><span aria-hidden="true">${stars}</span>
+    <em>${label} · ${value}</em></small><b>View project ›</b>`;
   child.onclick = () => {
     if (project === i) showProject();
   };
@@ -911,38 +917,7 @@ reset.onclick = () => {
 const list = $("#projects");
 const stack = document.createElement("div");
 stack.className = "project-stack";
-let cards = [];
-function anchor() {
-  return list.clientHeight / 2;
-}
-function positionCards() {
-  const height = list.clientHeight;
-  if (!height || !cards.length) return;
-  const center = list.scrollTop + height / 2;
-  const arc = (y) => Math.min(12, 36 * ((y - center) / height) ** 2);
-  const banner = cards[0].row.querySelector(".row-art").offsetHeight;
-  for (const card of cards) {
-    card.top = card.row.offsetTop;
-    card.extra = card.row.lastElementChild.offsetHeight;
-  }
-  for (const { row, top, extra } of cards) {
-    const offset = arc(top + banner / 2);
-    row.style.setProperty("--curve", offset + "%");
-    if (row === rows[beatmapIndex] && extra)
-      chartRows.forEach((el, i) =>
-        el.style.setProperty(
-          "--bend",
-          arc(top + banner + ((i + 0.5) * extra) / chartRows.length) + "%",
-        ),
-      );
-    if (extra)
-      row.style.setProperty(
-        "--child-curve",
-        arc(top + banner + extra / 2) - offset + "%",
-      );
-  }
-}
-list.addEventListener("scroll", positionCards);
+const carousel = createCarousel(list, stack, () => settings.motion && !reducedMotion.matches);
 const wheelSpeed = 0.35;
 let remainder = 0;
 let glideFrame = 0,
@@ -956,8 +931,7 @@ list.addEventListener("pointerdown", stopGlide);
 list.addEventListener(
   "wheel",
   (event) => {
-    if (event.ctrlKey || !event.deltaY || !cards.length) return;
-    stopSelection();
+    if (event.ctrlKey || !event.deltaY || !carousel.cards.length) return;
     event.preventDefault();
     const unit =
       event.deltaMode === 1
@@ -998,33 +972,7 @@ list.addEventListener(
   },
   { passive: false },
 );
-function measureList() {
-  stopSelection();
-  stopGlide();
-  if (!list.clientHeight || !cards.length) return;
-  // Let either endpoint reach the same anchor as a selected project.
-  const active = rows[project];
-  const center = anchor();
-  const focusPoint = (row) =>
-    row === active && row === rows[beatmapIndex]
-      ? row.offsetHeight -
-        5 -
-        row.lastElementChild.offsetHeight *
-          (1 - (selectedMap + 0.5) / chartRows.length)
-      : row === active
-        ? row.offsetHeight - 5 - row.lastElementChild.offsetHeight / 2
-        : row.offsetHeight / 2;
-  const first = stack.firstElementChild,
-    last = stack.lastElementChild;
-  stack.style.paddingTop = Math.max(0, center - focusPoint(first)) + "px";
-  stack.style.paddingBottom =
-    Math.max(0, center - last.offsetHeight + focusPoint(last)) + "px";
-  list.scrollTop = active.offsetTop + focusPoint(active) - center;
-  positionCards();
-}
-new ResizeObserver(measureList).observe(list);
-function listProjects(ids) {
-  stopSelection();
+function listProjects(ids, animate) {
   stopGlide();
   $("#mods").setAttribute(
     "aria-pressed",
@@ -1032,18 +980,18 @@ function listProjects(ids) {
       ? !!activeMods()
       : $("#sort").value === "Favorites",
   );
-  cards = ids.map((i) => {
+  const visible = ids.map((i) => {
     const row = rows[i];
     row.setAttribute("aria-current", i === project);
     row.classList.toggle("saved", favorites.has(projects[i].key));
     row.lastElementChild.inert = i !== project;
     row.firstElementChild.tabIndex = i === project ? 0 : -1;
     row.firstElementChild.setAttribute("aria-expanded", i === project);
-    return { row, top: 0 };
+    return row;
   });
-  stack.replaceChildren(...cards.map((card) => card.row));
-  list.replaceChildren(ids.length ? stack : reset);
-  measureList();
+  const content = ids.length ? stack : reset;
+  if (list.firstElementChild !== content) list.replaceChildren(content);
+  carousel.update(visible, rows[project], project === beatmapIndex ? selectedMap : 0, animate);
 }
 $("#group").onchange = $("#search").oninput = updateProject;
 $("#sort").onchange = updateProject;
@@ -1071,13 +1019,16 @@ $("#mods").onclick = () => {
   }
   updateProject();
 };
-$("#open-project").onclick = $("#music-disc").onclick = showProject;
+$("#preview-toggle").onclick = togglePreview;
+$("#music-disc").onclick = showProject;
 $("#watch-chart").onclick = () => {
   if (project !== beatmapIndex || musicOnly.matches) return;
+  uiCue("confirm");
   openBeatmap(settings, selectedMap, { ...mods, watch: true }, stars[selectedMap]);
 };
 function showProject() {
   if (!visibleProjects().includes(project)) return;
+  uiCue("confirm");
   if (project === beatmapIndex && musicOnly.matches)
     return togglePreview();
   if (project === beatmapIndex)
@@ -1100,66 +1051,22 @@ function toggleFavorite(entry) {
   return saved;
 }
 $("#favorite").onclick = () => toggleFavorite(projects[project]);
-let selectionFrame = 0;
-let selectionTarget;
-function stopSelection() {
-  if (!selectionFrame) return;
-  cancelAnimationFrame(selectionFrame);
-  selectionFrame = 0;
-  for (const { row } of cards)
-    row.lastElementChild.style.removeProperty("height");
-  stack.style.paddingTop = selectionTarget.top + "px";
-  stack.style.paddingBottom = selectionTarget.bottom + "px";
-  positionCards();
-}
-function selectionLayout() {
-  return {
-    scroll: list.scrollTop,
-    top: parseFloat(stack.style.paddingTop),
-    bottom: parseFloat(stack.style.paddingBottom),
-    heights: cards.map(({ row }) => row.lastElementChild.offsetHeight),
-  };
-}
-function selectProject(i) {
-  const focusCard = document.activeElement?.dataset.project != null;
-  const from = selectionLayout();
+function selectProject(i, cue = i === project ? "difficulty" : "expand") {
+  const focusCard = document.activeElement?.closest(".project-stack");
+  uiCue(cue);
   project = i;
-  updateProject();
-
+  updateProject(true);
   const row = rows[i];
   if (focusCard)
     (i === beatmapIndex ? chartRows[selectedMap] : row.firstElementChild).focus({
       preventScroll: true,
     });
-  if (
-    !settings.motion ||
-    reducedMotion.matches ||
-    (cards.length < 2 && i !== beatmapIndex)
-  )
-    return;
-  const to = selectionLayout();
-  selectionTarget = to;
-  const start = performance.now();
-  function tick(now) {
-    const t = Math.max(0, Math.min(1, (now - start) / 360));
-    const mix = (a, b) => a + (b - a) * (1 - (1 - t) ** 3);
-    stack.style.paddingTop = mix(from.top, to.top) + "px";
-    stack.style.paddingBottom = mix(from.bottom, to.bottom) + "px";
-    cards.forEach(({ row }, idx) => {
-      row.lastElementChild.style.height =
-        mix(from.heights[idx], to.heights[idx]) + "px";
-    });
-    list.scrollTop = mix(from.scroll, to.scroll);
-    positionCards();
-    if (t < 1) selectionFrame = requestAnimationFrame(tick);
-    else stopSelection();
-  }
-  tick(start);
 }
 $("#random").onclick = () => {
   const others = visibleProjects().filter((i) => i !== project);
   selectProject(
     others[Math.floor(Math.random() * others.length)] ?? visibleProjects()[0],
+    "random",
   );
 };
 let screen;
@@ -1167,6 +1074,7 @@ installMixer(
   () =>
     $("#freedom[open]") ||
     (screen !== "projects" && aside.hidden && !modal.open),
+  value => uiCue("volume", value),
 );
 let returnAnimations = [];
 let entryAnimations = [];
@@ -1206,8 +1114,8 @@ function enterProjects() {
     );
   });
   move($("#music-disc"), "scale(.25)");
-  const center = list.scrollTop + anchor();
-  for (const { row, top } of cards) {
+  const center = list.scrollTop + list.clientHeight / 2;
+  for (const { row, top } of carousel.cards) {
     const distance = top - center;
     if (Math.abs(distance) > list.clientHeight) continue;
     const fold = -(list.clientHeight * 0.39 + distance * 0.68);
@@ -1250,7 +1158,8 @@ let tipIndex = 0;
 function screenTo(next) {
   if (next === "menu" && screen !== next)
     $("#menu-tip span").textContent = menuTips[tipIndex++ % menuTips.length];
-  stopSelection();
+  carousel.stop();
+  stopGlide();
   const leavingMenu = screen === "menu" && next === "projects";
   const startMusic = screen === "intro" && next === "menu";
   const animate = settings.motion && !reducedMotion.matches;
@@ -1292,7 +1201,10 @@ function screenTo(next) {
   if (projects) {
     updateProject();
     if (leavingMenu && animate) enterProjects();
-    (visibleProjects().length ? $("#open-project") : $("#search")).focus({
+    const target = project === beatmapIndex
+      ? (musicOnly.matches ? $("#preview-toggle") : chartRows[selectedMap])
+      : rows[project]?.lastElementChild;
+    (visibleProjects().length ? target : $("#search")).focus({
       preventScroll: true,
     });
   } else if (!intro) $("#disc").focus({ preventScroll: true });
@@ -1306,14 +1218,14 @@ document.onkeydown = (e) => {
     return;
   if (!aside.hidden) {
     if (e.key === "Escape") {
-      menuSound(0.81);
+      uiCue("back");
       if ($("#keys:not([hidden])")) $("#key-back").click();
       else closePanel();
     }
     return;
   }
   if (e.key === "Escape") {
-    if (screen !== "intro") menuSound(0.81);
+    if (screen !== "intro") uiCue("back");
     return screenTo(screen === "projects" ? "menu" : "intro");
   }
 
@@ -1330,7 +1242,6 @@ document.onkeydown = (e) => {
     return;
   }
   if (screen === "projects" && e.target === $("#search") && e.key === "Enter") {
-    menuSound();
     showProject();
     return;
   }
@@ -1341,7 +1252,6 @@ document.onkeydown = (e) => {
     return;
   if (screen === "projects" && ["ArrowUp", "ArrowDown"].includes(e.key)) {
     e.preventDefault();
-    menuSound(1.25, 0.2);
     const ids = visibleProjects();
     const diff = selectedMap + (e.key === "ArrowDown" ? 1 : -1);
     if (project === beatmapIndex && ids.length && difficulties[diff])
