@@ -13,6 +13,7 @@ const lights = [
 
 export function initAmbience(settings) {
   const layer = document.createElement("div");
+  layer.id = "ambience";
   layer.setAttribute("aria-hidden", "true");
   layer.style.cssText = `
     position: fixed; inset: 0; pointer-events: none; overflow: hidden;

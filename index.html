@@ -10,8 +10,9 @@
     />
     <link rel="preload" as="image" href="./winter.png" />
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./mobile.css" />
   </head>
-  <body class="collapsed music-hidden">
+  <body class="collapsed music-hidden unlit">
     <div id="sky"></div>
     <canvas id="snow"></canvas>
     <header>
@@ -162,6 +163,9 @@
           <div id="metrics"></div>
           </div>
         </div>
+        <button id="sheet-toggle" aria-expanded="false" aria-label="Show details">
+          <i data-lucide="chevron-up"></i><span>Details</span>
+        </button>
         <div class="transport">
           <button id="info-tab">Details</button>
           <button id="more-tab">Build notes</button>
@@ -178,6 +182,14 @@
               placeholder="Search projects..."
               type="search"
             /><span id="matches"></span>
+            <button
+              id="filter-toggle"
+              title="Sort and group"
+              aria-label="Sort and group"
+              aria-expanded="false"
+            >
+              <i data-lucide="list-filter"></i><b hidden></b>
+            </button>
           </div>
           <label
             >Sort<select id="sort" aria-label="Sort or filter projects">

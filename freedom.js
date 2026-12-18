@@ -22,7 +22,8 @@ game.innerHTML = `<canvas id="field"></canvas>
 <div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>♥</span><div><i></i></div></div>
 <div id="score"></div><div id="accuracy"></div><div id="combo"></div>
 <progress id="song-progress" max="1" value="0" aria-label="Song progress"></progress>
-<div id="game-message"></div></div>
+<div id="game-message"></div>
+<button id="touch-pause" aria-label="Pause"><i></i><i></i></button></div>
 <div id="game-panel"></div>
 <div id="results" hidden></div>
 <div id="pause-overlay" hidden>
@@ -164,8 +165,7 @@ async function loadMap(blob) {
     };
     if (game.open) {
       if (map !== local) return;
-      if (musicOnly.matches) game.close();
-      else picker();
+      picker();
     }
   } catch {
     if (id === serial && game.open)
@@ -325,9 +325,44 @@ function prepareMap() {
   return preload;
 }
 const preview = new Audio();
-export const musicOnly = matchMedia(
-  "(max-width:760px), (pointer:coarse) and (hover:none)",
+// Phones play in landscape. Starting a map upright asks the phone to turn
+// (locking the orientation where the browser allows it) and waits; turning
+// upright mid-song pauses, and the pause screen asks to turn back.
+export const upright = matchMedia(
+  "(orientation:portrait) and (max-width:760px), (orientation:portrait) and (pointer:coarse) and (hover:none)",
 );
+upright.addEventListener("change", () => {
+  if (upright.matches) pause();
+});
+let lockedLandscape = false;
+function forceLandscape() {
+  if (!upright.matches) return;
+  // Must run inside the tap that starts the map. Android locks once the page
+  // is fullscreen; iOS has neither, so the rotate prompt does the asking.
+  const lock = () =>
+    screen.orientation?.lock?.("landscape").then(() => (lockedLandscape = true)).catch(() => {});
+  const root = document.documentElement;
+  if (!document.fullscreenElement && root.requestFullscreen)
+    root.requestFullscreen({ navigationUI: "hide" }).then(lock, () => {});
+  else lock();
+}
+function releaseLandscape() {
+  if (!lockedLandscape) return;
+  lockedLandscape = false;
+  screen.orientation?.unlock?.();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+// Resolves once the phone is sideways (at once if it already is).
+const sideways = () =>
+  new Promise((resolve) => {
+    if (!upright.matches) return resolve();
+    const turned = () => {
+      if (upright.matches) return;
+      upright.removeEventListener("change", turned);
+      resolve();
+    };
+    upright.addEventListener("change", turned);
+  });
 export const previewPaused = () => preview.paused;
 export const previewProgress = () =>
   preview.duration && preview.dataset.set === map.key ? preview.currentTime / preview.duration : 0;
@@ -468,6 +503,7 @@ export function setBeatmap(set) {
   syncBeat();
 }
 export function openBeatmap(prefs, set, index, mods, stars) {
+  forceLandscape();
   setBeatmap(set);
   rating = stars;
   previewMap(false, true);
@@ -481,16 +517,20 @@ export function openBeatmap(prefs, set, index, mods, stars) {
   game.showModal();
   return start(mods.watch);
 }
+// Older ranking entries did not record their mods.
+const noMods = { nf: false, speed: 1, hidden: false, watch: false, easy: false, hard: false, pitch: false, mirror: false };
 // Reopen a ranked run: rebuild its judgement from the saved inputs, which
 // reproduces the original score exactly, then show its results. Watch replay
-// plays the same inputs back. Returns false when no replay was saved.
-export async function openRecord(prefs, set, index, stars, time) {
-  const id = set.difficulties[index][1];
+// plays the same inputs back. A score ranked before replays were saved shows
+// only what its ranking entry kept.
+export async function openRecord(prefs, set, index, stars, entry) {
+  const id = set.difficulties[index][1],
+    time = entry.time;
   let saved;
   try {
-    saved = await loadReplay(id, time);
+    if (entry.replay) saved = await loadReplay(id, time);
   } catch {}
-  if (!saved) return false;
+  saved ??= { mods: { ...noMods }, retries: null, entry };
   setBeatmap(set);
   rating = stars;
   previewMap(false, true);
@@ -510,15 +550,17 @@ export async function openRecord(prefs, set, index, stars, time) {
     const data = await chartData();
     if (request !== serial) return true;
     chart = parseChart(data, activeMods);
-    frames = unpackFrames(saved.frames);
-    run = createRun(chart, false);
-    const at = { x: 256, y: 192 };
-    for (const [t, x, y, held] of frames) {
-      at.x = x;
-      at.y = y;
-      if (held === null) run.tap(t, at);
-      else run.update(t, at, held);
-    }
+    if (saved.frames) {
+      frames = unpackFrames(saved.frames);
+      run = createRun(chart, false);
+      const at = { x: 256, y: 192 };
+      for (const [t, x, y, held] of frames) {
+        at.x = x;
+        at.y = y;
+        if (held === null) run.tap(t, at);
+        else run.update(t, at, held);
+      }
+    } else run = { objects: chart.objects, stats: null };
   } catch {
     if (request === serial) picker("Could not load this replay.");
     return true;
@@ -531,7 +573,7 @@ export async function openRecord(prefs, set, index, stars, time) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   game.style.setProperty("--map-dim", 0.12);
   game.style.setProperty("--map-blur", "0px");
-  showResults(results, run, map.difficulties[choice], rating, map, activeMods, retries, { time });
+  showResults(results, run, map.difficulties[choice], rating, map, activeMods, retries, saved.frames ? { time } : saved.entry);
   showResultsScreen();
   return true;
 }
@@ -607,6 +649,12 @@ async function start(watch, playback = false) {
     audio.preservesPitch = !activeMods.pitch;
     pointer.x = 256;
     pointer.y = 192;
+    if (upright.matches) {
+      showPanel(map.title, "Turn your phone sideways to play", "", action("picker", "Cancel"));
+      await sideways();
+      if (id !== serial) return;
+      resize();
+    }
     resume();
   } catch {
     if (id === serial) picker("Could not load the chart. Try again.");
@@ -887,6 +935,7 @@ function pause() {
   if (state === "playing" || state === "failing") summary(false);
 }
 window.addEventListener("blur", pause);
+$("#touch-pause").onclick = pause;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause();
 });
@@ -905,6 +954,7 @@ game.oncancel = (e) => {
   else picker();
 };
 game.onclose = () => {
+  releaseLandscape();
   game.dispatchEvent(new CustomEvent("chartchange", { detail: choice }));
   state = "closed";
   frames = [];

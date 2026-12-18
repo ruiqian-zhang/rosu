@@ -3,11 +3,14 @@
 export function createCarousel(list, stack, motionEnabled) {
   let cards = [], active, selected, pitch, stride, frame, following;
   let lastTime, scroll, target, padding;
+  // Room kept clear at the list's ends (its scroll-padding), for layouts
+  // whose controls float over the list. Zero unless the CSS sets it.
+  let edgeTop = 0, edgeBottom = 0;
 
   function position() {
     const height = list.clientHeight;
     if (!height || !cards.length) return;
-    const center = list.scrollTop + height / 2;
+    const center = list.scrollTop + edgeTop + (height - edgeTop - edgeBottom) / 2;
     const arc = y => Math.min(12, 36 * ((y - center) / height) ** 2);
     let top = padding;
     for (const card of cards) {
@@ -65,10 +68,25 @@ export function createCarousel(list, stack, motionEnabled) {
     pitch = parseFloat(getComputedStyle(active.firstElementChild).height);
     const group = cards.find(card => card.row === active);
     stride = parseFloat(getComputedStyle(group.children[0]).height) + 4;
-    padding = Math.max(0, (list.clientHeight - pitch) / 2);
-    stack.style.paddingBlock = padding + "px";
-    target = padding + (cards.indexOf(group) + 1) * pitch +
-      (selected + 0.5) * stride - list.clientHeight / 2;
+    const style = getComputedStyle(list);
+    edgeTop = parseFloat(style.scrollPaddingTop) || 0;
+    edgeBottom = parseFloat(style.scrollPaddingBottom) || 0;
+    const view = list.clientHeight - edgeTop - edgeBottom;
+    const room = Math.max(0, (view - pitch) / 2);
+    stack.style.paddingBlock = `${edgeTop + room}px ${edgeBottom + room}px`;
+    // A layout may override that padding (phones list from the top), so aim
+    // with the padding actually applied.
+    padding = parseFloat(getComputedStyle(stack).paddingTop) || 0;
+    const header = padding + cards.indexOf(group) * pitch;
+    const picked = header + pitch + (selected + 0.5) * stride;
+    target = picked - edgeTop - view / 2;
+    // Under floating controls, keep the group's header in view too, unless
+    // that would push the picked row off the bottom.
+    if (edgeTop > 0) {
+      const margin = pitch / 4;
+      target = Math.min(target, Math.max(header - edgeTop - margin,
+        picked + stride / 2 - edgeTop - view + margin));
+    }
     following = true;
     scroll = list.scrollTop;
     lastTime = performance.now();

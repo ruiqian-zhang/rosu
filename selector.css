@@ -148,7 +148,9 @@
 }
 /* Ranking entries: those with a saved replay open their results. */
 #preview .rank-row {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   width: calc(100% + 16px);
   margin: 0 -8px;
   padding: 3px 8px;
@@ -165,8 +167,20 @@
   background: #ffffff1a;
   color: #fff;
 }
+#preview .rank-row em {
+  font-style: normal;
+  font-size: 0.86em;
+  color: #8ec9e0;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+#preview .rank-row:hover em,
+#preview .rank-row:focus-visible em {
+  opacity: 1;
+  color: #fff;
+}
 #preview .rank-row:disabled {
-  cursor: default;
+  cursor: progress;
 }
 .specs {
   display: grid;

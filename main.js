@@ -14,7 +14,7 @@ import {
   currentBeatmap,
   previewProgress,
   seekPreview,
-  musicOnly,
+  upright,
   musicLabel,
   togglePreview,
   previewSpectrum,
@@ -59,6 +59,9 @@ import {
   CircleEqual,
   CircleDashed,
   ChartNoAxesColumn,
+  ListFilter,
+  ChevronUp,
+  Smartphone,
 } from "lucide";
 import { pages } from "./pages";
 import { projectData } from "./project-data.js";
@@ -102,6 +105,9 @@ const icons = {
   CircleEqual,
   CircleDashed,
   ChartNoAxesColumn,
+  ListFilter,
+  ChevronUp,
+  Smartphone,
 };
 const drawIcons = () => createIcons({ icons });
 const icon = (selector, name, title) => {
@@ -464,11 +470,12 @@ function panel(key) {
   aside.hidden = $("#shade").hidden = false;
   if (settings.motion && !reducedMotion.matches) {
     // Settings and Notifications are side drawers that slide in from the edge
-    // they are docked to; every other panel drops down from beneath the top bar.
+    // they are docked to, as is the profile on phones; every other panel drops
+    // down from beneath the top bar.
     const start =
       key === "settings"
         ? "-100% 0"
-        : key === "alerts"
+        : key === "alerts" || (key === "about" && phoneLayout.matches)
           ? "100% 0"
           : "0 calc(-100% - 12px)";
     const timing = { duration: 240, easing: "ease-out", fill: "both" };
@@ -652,7 +659,8 @@ const favorites = new Set(
   JSON.parse(localStorage.getItem("projectFavorites") || "[]")
     .map((id) => typeof id === "number" ? legacyOrder[id] : id),
 );
-let project = 0;
+// Each visit opens on a random project, never the first.
+let project = 1 + Math.floor(Math.random() * (projects.length - 1));
 let selectedMap = 0;
 let mods = {
   nf: false,
@@ -717,14 +725,18 @@ function updateProject(animate = false) {
         )
         .join("");
   const playable = !!set;
+  // The phone selection card shows the project's picture behind its title.
+  const image = !empty && projects[project].image;
+  $("#library").style.setProperty("--project-image", image ? 'url("' + image + '")' : "none");
   if (playable) {
     setBeatmap(set);
     $("#library").style.setProperty("--freedom-cover", 'url("' + set.cover + '")');
   }
   if (!empty) renderDetails(projects[project], playable ? set.difficulties[selectedMap] : null, mods.speed);
-  $("#mods").hidden = playable && musicOnly.matches;
-  $("#watch-chart").hidden = !playable || musicOnly.matches;
-  $("#preview-toggle").hidden = !playable || !musicOnly.matches;
+  $("#mods").hidden = false;
+  $("#watch-chart").hidden = !playable;
+  // Upright phones keep a music toggle in the details sheet.
+  $("#preview-toggle").hidden = !playable || !upright.matches;
   $("#library").classList.toggle("map-selected", playable);
   $("#mods").title = playable
     ? "Beatmap mods and autoplay"
@@ -785,10 +797,9 @@ function updateProject(animate = false) {
   listProjects(matches, animate === true);
 }
 function syncPreviewControl() {
-  if (!musicOnly.matches || !$("#library").classList.contains("map-selected"))
+  if (!upright.matches || !$("#library").classList.contains("map-selected"))
     return;
   $("#preview-toggle").textContent = musicLabel();
-  $("#music-disc").setAttribute("aria-label", musicLabel());
 }
 $("#freedom").addEventListener("previewchange", () => {
   syncPreviewControl();
@@ -877,7 +888,7 @@ aside.addEventListener("click", (event) => {
     stepSet(1 + Math.floor(Math.random() * (beatmaps.length - 1)));
   if (button.id === "np-list") toggleList();
 });
-musicOnly.addEventListener("change", () => {
+upright.addEventListener("change", () => {
   if (screen === "projects") updateProject();
 });
 function visibleProjects() {
@@ -1008,6 +1019,7 @@ reset.onclick = () => {
   $("#search").value = "";
   $("#group").value = "";
   $("#sort").selectedIndex = 0;
+  filterBadge();
   updateProject();
   $("#search").focus();
 };
@@ -1092,6 +1104,47 @@ function listProjects(ids, animate) {
 }
 $("#group").onchange = $("#search").oninput = updateProject;
 $("#sort").onchange = updateProject;
+// On upright phones the details live in a sheet: tap the selection card or
+// swipe it up to open, swipe down, tap outside or press Escape to close.
+function setSheet(open) {
+  $("#library").classList.toggle("sheet-open", open);
+  $("#sheet-toggle").setAttribute("aria-expanded", open);
+  $("#sheet-toggle").setAttribute("aria-label", open ? "Hide details" : "Show details");
+  if (!open) $("#library .details").scrollTop = 0;
+}
+const sheetOpen = () => $("#library").classList.contains("sheet-open");
+$("#sheet-toggle").onclick = () => setSheet(!sheetOpen());
+$("#library").addEventListener("click", (e) => {
+  if (!sheetOpen() || e.target.closest(".details")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  setSheet(false);
+}, true);
+{
+  let startY = null;
+  const details = $("#library .details");
+  details.addEventListener("pointerdown", (e) => (startY = e.clientY), { passive: true });
+  details.addEventListener("pointerup", (e) => {
+    if (startY === null || !matchMedia("(orientation: portrait) and (max-width: 760px)").matches) return;
+    const dy = e.clientY - startY;
+    startY = null;
+    if (dy < -40 && !sheetOpen()) setSheet(true);
+    else if (dy > 60 && sheetOpen() && details.scrollTop <= 0) setSheet(false);
+  });
+}
+// On phones, Sort and Group fold behind a button beside the search; its badge
+// counts the filters that differ from the defaults.
+$("#filter-toggle").onclick = () => {
+  const open = $(".filters").classList.toggle("open");
+  $("#filter-toggle").setAttribute("aria-expanded", open);
+};
+function filterBadge() {
+  const count = ($("#sort").selectedIndex > 0) + !!$("#group").value;
+  const badge = $("#filter-toggle b");
+  badge.hidden = !count;
+  badge.textContent = count || "";
+}
+for (const el of ["#sort", "#group"]) $(el).addEventListener("change", filterBadge);
 let priorSort = "Collection";
 $("#mods").onclick = () => {
   const set = setOf(project);
@@ -1123,16 +1176,22 @@ $("#preview").addEventListener("click", async (e) => {
   const row = e.target.closest(".rank-row");
   const set = setOf(project);
   if (!row || row.disabled || !set) return;
+  let entry;
+  try {
+    const id = set.difficulties[selectedMap][1];
+    entry = JSON.parse(localStorage.getItem("rui.results." + id) || "[]")
+      .filter((s) => Number.isFinite(s?.score) && Number.isFinite(s.accuracy))[row.dataset.index];
+  } catch {}
+  if (!entry) return;
   uiCue("confirm");
   row.disabled = true;
-  const opened = await openRecord(settings, set, selectedMap, set.stars[selectedMap], Number(row.dataset.time));
-  row.disabled = !opened;
-  if (!opened) row.title = "This replay is no longer stored in this browser";
+  await openRecord(settings, set, selectedMap, set.stars[selectedMap], entry);
+  row.disabled = false;
 });
 $("#music-disc").onclick = showProject;
 $("#watch-chart").onclick = () => {
   const set = setOf(project);
-  if (!set || musicOnly.matches) return;
+  if (!set) return;
   uiCue("confirm");
   openBeatmap(settings, set, selectedMap, { ...mods, watch: true }, set.stars[selectedMap]);
 };
@@ -1140,8 +1199,6 @@ function showProject() {
   if (!visibleProjects().includes(project)) return;
   uiCue("confirm");
   const set = setOf(project);
-  if (set && musicOnly.matches)
-    return togglePreview();
   if (set)
     return openBeatmap(settings, set, selectedMap, mods, set.stars[selectedMap]);
   const entry = projects[project];
@@ -1189,6 +1246,10 @@ installMixer(
     (screen !== "projects" && aside.hidden && !modal.open),
   value => uiCue("volume", value),
 );
+// Phone layouts (mobile.css) move Mods and Random up beside the search.
+const phoneLayout = matchMedia(
+  "(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 760px)",
+);
 let returnAnimations = [];
 let entryAnimations = [];
 function enterProjects() {
@@ -1218,14 +1279,31 @@ function enterProjects() {
   };
   move($(".details"), "translateX(-7vw)");
   move($(".filters"), "translateX(7vw)");
-  move($(".actions"), "translateY(110%)");
-  document.querySelectorAll(".action-tab").forEach((button, i) => {
-    move(
-      button,
-      "translateY(" + (25 + i * 25) + "%) skew(var(--slant))",
-      "skew(var(--slant))",
-    );
-  });
+  if (phoneLayout.matches) {
+    // Upright, the filters box dissolves into the grid: move the search.
+    if (getComputedStyle($(".filters")).display === "contents")
+      move($(".filters .query"), "translateX(7vw)");
+    // On phones Mods and Random sit beside the search, so they slide in with
+    // it; only Back (and Autoplay) rise from the bottom.
+    for (const button of $(".actions").children) {
+      const sideways = button.matches("#mods, #random");
+      if (button.hidden || button.id === "music-disc") continue;
+      move(
+        button,
+        (sideways ? "translateX(7vw)" : "translateY(160%)") + " skew(var(--slant))",
+        "skew(var(--slant))",
+      );
+    }
+  } else {
+    move($(".actions"), "translateY(110%)");
+    document.querySelectorAll(".action-tab").forEach((button, i) => {
+      move(
+        button,
+        "translateY(" + (25 + i * 25) + "%) skew(var(--slant))",
+        "skew(var(--slant))",
+      );
+    });
+  }
   move($("#music-disc"), "scale(.25)");
   const center = list.scrollTop + list.clientHeight / 2;
   for (const { row, top } of carousel.cards) {
@@ -1284,6 +1362,7 @@ function playMenuMusic(gesture = false) {
   previewMap(true);
 }
 function screenTo(next) {
+  if (next !== "projects") setSheet(false);
   if (next === "menu" && screen !== next)
     $("#menu-tip span").textContent = menuTips[tipIndex++ % menuTips.length];
   carousel.stop();
@@ -1302,6 +1381,8 @@ function screenTo(next) {
   const intro = next === "intro",
     projects = next === "projects";
   document.body.classList.toggle("collapsed", intro);
+  // The big-logo intro always sits on black; the wallpaper fades in after.
+  document.body.classList.toggle("unlit", intro);
   document.body.classList.toggle("selecting", projects);
   document.body.classList.toggle("departing", leavingMenu && animate);
   if (startMusic && animate) {
@@ -1325,7 +1406,7 @@ function screenTo(next) {
     updateProject();
     if (leavingMenu && animate) enterProjects();
     const target = setOf(project)
-      ? (musicOnly.matches ? $("#preview-toggle") : setOf(project).rows[selectedMap])
+      ? setOf(project).rows[selectedMap]
       : rows[project]?.lastElementChild;
     (visibleProjects().length ? target : $("#search")).focus({
       preventScroll: true,
@@ -1369,6 +1450,7 @@ document.onkeydown = (e) => {
     }
     return;
   }
+  if (e.key === "Escape" && sheetOpen()) return setSheet(false);
   if (e.key === "Escape") {
     if (screen !== "intro") uiCue("back");
     return screenTo(screen === "projects" ? "menu" : "intro");

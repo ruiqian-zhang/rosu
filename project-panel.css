@@ -320,3 +320,72 @@
     font-size: 0.86em;
   }
 }
+
+/* Landscape phones: the page takes the whole screen, over the top bar, with
+   smaller type and shorter bars so more of it fits. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #project-panel {
+    --avatar: 58px;
+    --pad: 4vw;
+    --pp-top: 40px;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    font-size: 12.5px;
+  }
+  #project-panel::backdrop {
+    inset: 0;
+  }
+  .pp-top {
+    font-size: 1em;
+  }
+  .pp-top > svg {
+    width: 1.4em;
+    height: 1.4em;
+  }
+  .pp-control {
+    width: 34px;
+    height: 34px;
+  }
+  .pp-control svg {
+    width: 18px;
+    height: 18px;
+  }
+  .pp-tabs {
+    height: 36px;
+    gap: 1em;
+  }
+  .pp-tab.selected::after {
+    height: 3px;
+  }
+  .pp-banner {
+    height: 34dvh;
+  }
+  .pp-banner.pp-full {
+    height: 70dvh;
+  }
+  .pp-identity {
+    padding-block: 8px;
+    gap: 1em;
+  }
+  .pp-identity h2 {
+    font-size: 1.25em;
+  }
+  .pp-overview {
+    grid-template-columns: 1fr minmax(210px, 34%);
+    gap: 1.2em;
+    padding-block: 1em;
+  }
+  #project-panel p {
+    line-height: 1.6;
+  }
+  .pp-overview dl {
+    padding: 1em;
+  }
+  #project-panel article {
+    padding: 1.2em var(--pad) 3em;
+  }
+  #project-panel article h3 {
+    font-size: 1.15em;
+  }
+}

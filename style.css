@@ -669,6 +669,27 @@ footer {
 .collapsed #sky {
   filter: brightness(0.86) saturate(0.88);
 }
+/* Until the first click, the intro sits on black; the wallpaper and snow
+   fade in as the menu opens. */
+#sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease-out;
+}
+.unlit #sky::after {
+  opacity: 1;
+}
+#snow,
+#ambience {
+  transition: opacity 0.9s ease-out;
+}
+.unlit :is(#snow, #ambience) {
+  opacity: 0;
+}
 .collapsed #disc {
   top: 50%;
   --disc: min(61dvh, 75vw);
@@ -2061,7 +2082,8 @@ aside[data-key="settings"] .quick {
   margin-right: 2.65vw;
   gap: 1.2vw;
   background: #df309f;
-  box-shadow: inset 1px -2px #ffffff78;
+  /* One flat layer with a drop shadow, like the top bar's buttons. */
+  box-shadow: 0 3px 8px #0007;
 }
 #back svg {
   width: 1.75em;

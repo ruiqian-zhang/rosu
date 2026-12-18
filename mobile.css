@@ -1,0 +1,1267 @@
+/* Phone layouts. Desktop styles live in style.css; these only apply to
+   phones, in landscape (short screens) and in portrait (narrow screens). */
+#filter-toggle {
+  display: none;
+}
+
+/* ---------- Landscape phones: song select ----------
+   No top bar or bottom bar. The top bar's buttons float as a row of skewed
+   pills over the list, with the search under them. Details and ranking fill
+   the left; Back and the action tabs float at its bottom; the rosu! circle
+   sits in the bottom-right corner over the list. */
+@media (orientation: landscape) and (max-height: 560px) {
+  header {
+    position: fixed;
+    top: 6px;
+    left: 48.5%;
+    right: 8px;
+    height: 36px;
+    gap: 5px;
+    background: none;
+    box-shadow: none;
+    justify-content: flex-end;
+  }
+  header :is(.space, time, .shortcuts) {
+    display: none;
+  }
+  header > button,
+  header #audio-controls {
+    position: relative;
+    isolation: isolate;
+    flex: 1;
+    max-width: 62px;
+    min-width: 38px;
+    height: 36px;
+  }
+  header #audio-controls > button {
+    width: 100%;
+    min-width: 0;
+  }
+  header svg {
+    width: 19px;
+  }
+  header #profile {
+    max-width: none;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 10px 0 12px;
+    gap: 7px;
+    font: 600 13px Fredoka;
+  }
+  header #profile .avatar {
+    width: 26px;
+  }
+  /* No bar under the toolbar hints: the page reaches the top edge. */
+  .selecting::after {
+    display: none;
+  }
+
+  .selecting #library {
+    inset: 0;
+    grid-template-columns: 47% 53%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #library .details {
+    padding-bottom: 58px;
+    max-height: none;
+  }
+  .collection {
+    padding-top: 46px;
+  }
+  .filters {
+    padding: 0 8px 6px 16px;
+    gap: 5px;
+  }
+  .filters::before {
+    display: none;
+  }
+  .query {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 4px 3px 12px;
+    background: #20272bed;
+    box-shadow: 0 2px 6px #0007;
+  }
+  #search {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+  }
+  #matches {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .filters label {
+    display: none;
+  }
+  .filters.open label {
+    display: flex;
+  }
+
+  /* Back and the tabs float at the bottom of the left column. */
+  .actions {
+    position: absolute;
+    inset: auto 0 8px;
+    height: 42px;
+    padding: 0 0 0 10px;
+    gap: 6px;
+    justify-content: flex-start;
+    background: none;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .actions > * {
+    pointer-events: auto;
+  }
+  .actions button:not(#music-disc),
+  .actions:has(#watch-chart:not([hidden])) button:not(#music-disc) {
+    width: auto;
+    height: 40px;
+    margin: 0;
+    padding: 0 11px;
+    translate: none;
+    flex-direction: row;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .actions button#back {
+    padding: 0 16px 0 12px;
+    margin-right: 2px;
+  }
+  .actions #watch-chart {
+    margin: 0;
+  }
+  .action-tab:after {
+    inset: auto 12% 0;
+  }
+  #music-disc {
+    display: block;
+    position: absolute;
+    right: -16px;
+    bottom: -24px;
+    width: min(31vh, 150px);
+  }
+}
+
+/* Filter button beside the search, on any phone. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  #filter-toggle {
+    display: flex;
+    position: relative;
+    flex: none;
+    width: 36px;
+    height: 30px;
+    border-radius: 7px;
+    background: #3a444a;
+  }
+  #filter-toggle[aria-expanded="true"] {
+    background: #5b6870;
+  }
+  #filter-toggle svg {
+    width: 18px;
+  }
+  #filter-toggle b {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    background: var(--pink);
+    color: white;
+    font: 600 11px/16px Fredoka;
+  }
+  #filter-toggle b[hidden] {
+    display: none;
+  }
+
+  /* Ranking entries as cards, like a leaderboard. */
+  #preview .slab:has(.rank-row)::before {
+    display: none;
+  }
+  #preview .rank-row {
+    position: relative;
+    isolation: isolate;
+    align-items: center;
+    width: 100%;
+    margin: 0 0 6px;
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+  #preview .rank-row::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--corner);
+    background: #20262bf0;
+    border-right: 6px solid var(--map-color, #68d4ff);
+    transform: skewX(var(--slant));
+    box-shadow: 0 2px 6px #0006;
+  }
+  #preview .rank-row:hover:not(:disabled),
+  #preview .rank-row:focus-visible {
+    background: none;
+  }
+  #preview .rank-row:is(:hover, :focus-visible)::before {
+    background: #2c353bf0;
+  }
+}
+
+/* ---------- Touch gameplay ---------- */
+#freedom #touch-pause {
+  display: none;
+}
+@media (pointer: coarse) {
+  #freedom #touch-pause {
+    display: flex;
+    gap: 5px;
+    /* Top right, with the score and accuracy just to its left. */
+    top: max(var(--edge), env(safe-area-inset-top));
+    right: max(var(--edge), env(safe-area-inset-right));
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #0b1025b3;
+    box-shadow: 0 2px 10px #0006;
+    pointer-events: auto;
+  }
+  #freedom #score,
+  #freedom #accuracy {
+    right: calc(max(var(--edge), env(safe-area-inset-right)) + 54px) !important;
+  }
+  #touch-pause i {
+    width: 5px;
+    height: 16px;
+    border-radius: 2px;
+    background: white;
+  }
+}
+/* Held upright, the pause screen only offers Quit and asks to rotate. */
+@media (orientation: portrait) and (max-width: 760px),
+  (orientation: portrait) and (pointer: coarse) and (hover: none) {
+  #freedom #pause-overlay::before {
+    content: "Rotate your phone to landscape to keep playing";
+    position: absolute;
+    top: 24%;
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    max-width: 80vw;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: #ffffff1c;
+    font: 600 16px Fredoka;
+    text-align: center;
+  }
+  #freedom .pause-actions [data-action="resume"] {
+    display: none;
+  }
+}
+
+/* ---------- Upright phones: song select ----------
+   A selection card on top (tap or swipe up for the details sheet), the
+   search with its filter button, a straight full-width list whose selected
+   row unfolds its difficulties or sections, and a thumb bar with the rosu!
+   circle at the bottom. */
+#sheet-toggle {
+  display: none;
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  #library {
+    grid-template-rows: auto minmax(0, 1fr) 60px;
+  }
+
+  /* Selection card */
+  #library .details {
+    position: relative;
+    max-height: none;
+    margin: 8px 10px 2px;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    background:
+      linear-gradient(100deg, #10141af2 35%, #10141aa8),
+      var(--freedom-cover, var(--project-image, none)) center / cover,
+      #1b2024;
+    box-shadow: 0 0 0 1px #ffffff1f, 0 4px 14px #0008;
+  }
+  #library:not(.map-selected) .details {
+    background:
+      linear-gradient(100deg, #10141af2 35%, #10141aa8),
+      var(--project-image, none) center / cover,
+      #1b2024;
+  }
+  #library .summary {
+    min-height: 0;
+    padding: 10px 92px 10px 12px;
+    background: none;
+    border-radius: 0;
+  }
+  #library #category {
+    font-size: 10px;
+    margin: 0;
+  }
+  #library #title {
+    margin: 4px 0 2px;
+    font-size: 17px;
+    line-height: 1.15;
+  }
+  #library #stats,
+  #library .map-name {
+    font-size: 12px;
+  }
+  #library.map-selected .summary-inner::after {
+    content: "Tap rosu! to play · the game turns sideways";
+    display: block;
+    margin-top: 4px;
+    color: #9fb2bd;
+    font: 600 11px Fredoka;
+  }
+  #library .transport {
+    display: none;
+  }
+  #sheet-toggle {
+    display: flex;
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    translate: 0 -50%;
+    flex-direction: column;
+    gap: 2px;
+    width: 70px;
+    height: 54px;
+    border-radius: 10px;
+    background: #ffffff1a;
+    font: 600 11px Fredoka;
+  }
+  #sheet-toggle svg {
+    width: 18px;
+    transition: rotate 0.2s;
+  }
+
+  /* Details sheet */
+  #library.sheet-open .details {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 8;
+    margin: 0;
+    max-height: 82dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    background:
+      linear-gradient(#141a1ef5, #171c20fa 40%),
+      var(--freedom-cover, var(--project-image, none)) top / cover,
+      #1b2024;
+    animation: sheet-up 0.22s ease-out;
+  }
+  #library.sheet-open::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 7;
+    background: #000a;
+  }
+  @keyframes sheet-up {
+    from {
+      translate: 0 40%;
+      opacity: 0.4;
+    }
+  }
+  #library.sheet-open .summary {
+    padding: 22px 14px 10px;
+  }
+  #library.sheet-open .summary::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    translate: -50% 0;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: #ffffff55;
+  }
+  #library.sheet-open .summary-inner::after {
+    display: none;
+  }
+  #library.sheet-open #sheet-toggle {
+    top: 10px;
+    translate: none;
+    width: 44px;
+    height: 34px;
+  }
+  #library.sheet-open #sheet-toggle span {
+    display: none;
+  }
+  #library.sheet-open #sheet-toggle svg {
+    rotate: 180deg;
+  }
+  #library.sheet-open :is(#byline, #meta-line span, #info-tab, #more-tab) {
+    display: revert;
+  }
+  #library.sheet-open #meta-line {
+    display: flex;
+  }
+  #library.sheet-open #metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin: 8px 0 0;
+    padding: 0;
+    background: none;
+    font-size: 12px;
+  }
+  #library.sheet-open .transport {
+    display: flex;
+    position: static;
+    flex-direction: row;
+    margin: 4px 14px 8px;
+  }
+  #library.sheet-open #preview-toggle {
+    margin-left: auto;
+  }
+  #library.sheet-open #preview {
+    display: block;
+    margin: 0 10px;
+    font-size: 13px;
+  }
+  #library.sheet-open #preview .slab:nth-child(n) {
+    width: 100%;
+    padding: 12px;
+  }
+  #library.sheet-open #preview .slab::before {
+    inset: 0;
+    transform: none;
+  }
+
+  /* Search and filter */
+  .filters {
+    padding: 8px 10px 6px;
+  }
+  .filters::before {
+    display: none;
+  }
+  .query {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 4px 12px;
+    background: #20272bed;
+  }
+  #search {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+  }
+  #matches {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .filters label {
+    display: none;
+  }
+  .filters.open label {
+    display: flex;
+  }
+
+  /* Straight, full-width list */
+  #projects {
+    --row-offset: 0px;
+    padding: 0 10px;
+  }
+  .project-stack {
+    padding-block: 4px 96px !important;
+  }
+  .project-entry,
+  .beatmap-entry {
+    --lift: 0px;
+    --base: 0px;
+    --pitch: 62px;
+    --child: 50px;
+  }
+  #projects button[data-project] {
+    width: 100%;
+    margin-left: 0;
+  }
+  .row-art,
+  .tab {
+    border-radius: 12px;
+  }
+  /* The selected row's white tab joins its card, as in landscape. */
+  .tab {
+    border-radius: 12px 0 0 12px;
+  }
+  [aria-current="true"] .row-art {
+    box-shadow: -10px 0 white, 0 0 0 1px #7bdcff;
+  }
+  .row-art b {
+    font-size: 15px;
+  }
+  .row-art span {
+    font-size: 11px;
+  }
+  .row-art small {
+    font-size: 10px;
+  }
+  .chart-list button,
+  .project-entry .project-child {
+    width: calc(100% - 16px);
+    border-radius: 11px;
+    font-size: 12px;
+  }
+
+  /* Thumb bar with the rosu! circle */
+  .actions {
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 0 96px 0 10px;
+  }
+  .actions button:not(#music-disc),
+  .actions:has(#watch-chart:not([hidden])) button:not(#music-disc) {
+    width: auto;
+    flex: 1;
+    max-width: 92px;
+    height: 44px;
+    margin: 0;
+    padding: 0 6px;
+    translate: none;
+    font-size: 11px;
+    gap: 3px;
+  }
+  #music-disc {
+    display: block;
+    position: absolute;
+    right: 6px;
+    bottom: 8px;
+    width: 86px;
+  }
+}
+
+/* Smaller type on phones in either orientation, so more fits. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #library #title {
+    font-size: 21px;
+  }
+  #library #byline,
+  #library #stats,
+  #library .map-name,
+  #meta-line {
+    font-size: 12px;
+  }
+  #library #metrics {
+    font-size: 11px;
+  }
+  #library #preview {
+    font-size: 12px;
+  }
+  #preview .rank-row {
+    font-size: 13px;
+  }
+  .row-art b {
+    font-size: 14px;
+  }
+  .row-art span,
+  .row-art small,
+  .chart-list button,
+  .project-child {
+    font-size: 11px;
+  }
+  .actions button:not(#music-disc),
+  .actions:has(#watch-chart:not([hidden])) button:not(#music-disc) {
+    font-size: 11px;
+  }
+}
+
+/* Upright phones: the top bar's buttons share the full width, with bigger
+   icons and tap targets, instead of bunching at the edges. */
+@media (orientation: portrait) and (max-width: 760px) {
+  :root {
+    --bar: 54px;
+  }
+  header {
+    padding: 0 4px;
+  }
+  header .space {
+    display: none;
+  }
+  header #home,
+  header #full {
+    display: flex;
+  }
+  header > button,
+  header #audio-controls {
+    flex: 1;
+    min-width: 0;
+  }
+  header #audio-controls > button {
+    width: 100%;
+  }
+  header svg {
+    width: 24px;
+  }
+  header #profile {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 8px;
+    gap: 7px;
+    font: 600 14px Fredoka;
+  }
+  header #profile .avatar {
+    width: 34px;
+  }
+  /* The bottom bar's buttons fill the room left of the rosu! circle. */
+  .actions button:not(#music-disc),
+  .actions:has(#watch-chart:not([hidden])) button:not(#music-disc) {
+    max-width: none;
+    height: 48px;
+    font-size: 12px;
+  }
+}
+
+/* Narrow results screen: two even rows of buttons. The desktop rule that
+   makes the middle tabs taller would otherwise break the grid. */
+@media (max-aspect-ratio: 6/5) {
+  #freedom .result-actions {
+    height: 102px;
+    grid-template-rows: 42px 42px;
+    align-items: stretch;
+  }
+  #freedom .result-actions button {
+    width: 100%;
+    height: 42px;
+    margin: 0;
+    padding: 0 4px;
+    border-bottom: 0;
+    font-size: 12px;
+  }
+  #freedom .result-actions button span {
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+
+/* Phones, every screen: the top bar is a row of skewed pills on a clear
+   background instead of a solid bar. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  header {
+    gap: 5px;
+    padding: 5px 8px;
+    background: none;
+    box-shadow: none;
+  }
+  header > button,
+  header #audio-controls {
+    position: relative;
+    isolation: isolate;
+    height: 100%;
+  }
+  header > button::after,
+  header #audio-controls::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: #252b30e8;
+    border-radius: 8px;
+    transform: skewX(var(--slant));
+    box-shadow: 0 2px 6px #0007;
+  }
+  header button::before {
+    inset: 0;
+    transform: skewX(var(--slant));
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  header {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  header {
+    padding: 0;
+  }
+}
+
+/* Side panels on landscape phones. The top bar floats on the right, so the
+   panels reach the top edge: Settings fills the left half beside the pills,
+   the others drop below them on the right. Settings is also more compact. */
+@media (orientation: landscape) and (max-height: 560px) {
+  aside {
+    top: 48px;
+    max-height: calc(100dvh - 48px);
+  }
+  #shade {
+    inset: 0;
+  }
+  aside[data-key="settings"] {
+    top: 0;
+    max-height: 100dvh;
+    width: 47.5vw;
+  }
+  [data-key="settings"] #panel {
+    grid-template-columns: 32% 68%;
+  }
+  [data-key="settings"] .categories button {
+    padding: 11px 10%;
+    font-size: 12px;
+  }
+  [data-key="settings"] .preferences {
+    padding: 14px 16px;
+    font-size: 13px;
+  }
+  [data-key="settings"] .preferences h2 {
+    font-size: 24px !important;
+    margin: 0 0 8px;
+  }
+  [data-key="settings"] .preferences h3 {
+    font-size: 17px;
+    margin: 18px 0 10px;
+  }
+  [data-key="settings"] #findPref {
+    padding-block: 8px;
+    font-size: 13px;
+  }
+  [data-key="settings"] .preferences :is(h4, h5) {
+    margin: 0 0 8px 2px;
+    font-size: 14px !important;
+  }
+  [data-key="settings"] .quick {
+    padding: 9px;
+    font-size: 14px;
+  }
+  [data-key="settings"] .toggle-row label {
+    min-height: 38px;
+  }
+}
+
+/* No dark band under the top bar on phones: there is no solid bar for it to
+   back, so it only read as a stray shadow. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  body::after {
+    display: none;
+  }
+}
+
+/* Landscape phones: Options is left to the top bar's Settings. Mods, Random,
+   Back and Autoplay are placed in "Landscape buttons" at the end. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .actions [data-page="settings"] {
+    display: none;
+  }
+}
+
+/* The rosu! circle sits in the bottom-right corner like on desktop: large,
+   and cut off by the screen's edges. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #music-disc {
+    width: min(46vh, 190px);
+    right: max(-4vw, -34px);
+    bottom: calc(-0.24 * min(46vh, 190px));
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .actions {
+    padding-right: 120px;
+  }
+  #music-disc {
+    width: 132px;
+    right: -18px;
+    bottom: -34px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  /* The search shares its row with Mods and Random: drop the match count. */
+  #matches {
+    display: none;
+  }
+}
+
+/* == Landscape list (list agent) == */
+/* The list fills the whole right side, top edge to bottom edge, and scrolls
+   beneath the floating top-bar pills and the search row instead of being cut
+   off under them. Its scroll-padding marks the room those controls cover:
+   selector-motion.js centres the selection in what is left below them and
+   keeps the selected group's header in view. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #projects {
+    position: absolute;
+    inset: 0;
+    scroll-padding-top: 94px;
+    scroll-padding-bottom: 6px;
+  }
+  .collection:has(.filters.open) #projects {
+    scroll-padding-top: 128px;
+  }
+  /* Taps between the floating controls reach the rows beneath. */
+  .filters {
+    pointer-events: none;
+  }
+  .filters > * {
+    pointer-events: auto;
+  }
+}
+
+/* == Landscape buttons (buttons agent) == */
+/* Like osu!lazer's phone song select: Mods, Random and the search share one
+   row of skewed dark pills under the top bar's, all as tall as those pills
+   and the same gap apart; Back is one large pink skewed button at the bottom
+   left, the same whether a project or a beatmap is selected, with Autoplay
+   beside it on a beatmap. The bottom bar's box now covers the whole screen
+   (it lets touches through) so Mods and Random are placed from the top. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .actions {
+    top: 0;
+    height: auto;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  /* Row 2: Mods, Random, then the search. */
+  .actions button:is(#mods, #random),
+  .actions:has(#watch-chart:not([hidden])) button:is(#mods, #random) {
+    position: absolute;
+    top: 46px;
+    height: 36px;
+    padding: 0 12px 0 10px;
+    gap: 7px;
+    border-radius: 8px;
+    width: var(--pill-width);
+    background: var(--pill-bg, #252b30e8);
+    box-shadow: 0 2px 6px #0007;
+    font: 600 13px Fredoka;
+  }
+  .actions #mods {
+    left: calc(47% + 16px);
+    --pill-width: 84px;
+  }
+  .actions #random {
+    left: calc(47% + 105px);
+    --pill-width: 98px;
+  }
+  .actions :is(#mods, #random) svg {
+    width: 17px;
+    height: 17px;
+  }
+  .actions :is(#mods, #random):after {
+    inset: auto 16% 0;
+    height: 2px;
+  }
+  .actions :is(#mods, #random, #watch-chart):is(:hover, :focus-visible) {
+    --detail: var(--accent);
+    --pill-bg: #343c42f0;
+    color: white;
+  }
+  /* Mods lights up in its accent while mods (or favorites only) are on. */
+  .actions #mods[aria-pressed="true"] {
+    --detail: #191a20;
+    --pill-bg: var(--highlight);
+    color: var(--detail);
+  }
+  .filters {
+    padding-left: calc(16px + 84px + 5px + 98px + 5px);
+  }
+  .query,
+  .query:focus-within {
+    position: relative;
+    isolation: isolate;
+    height: 36px;
+    padding: 0 5px 0 14px;
+    background: none;
+    box-shadow: none;
+  }
+  .query::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 8px;
+    background: #252b30e8;
+    transform: skewX(var(--slant));
+    box-shadow: 0 2px 6px #0007;
+  }
+  .query:focus-within::before {
+    box-shadow:
+      inset 0 0 0 2px #77ceff,
+      0 2px 6px #0007;
+  }
+  #search {
+    font: 600 14px Fredoka;
+  }
+  #filter-toggle {
+    width: 34px;
+    height: 28px;
+    border-radius: 6px;
+    background: #ffffff14;
+    transform: skewX(var(--slant));
+  }
+  #filter-toggle > * {
+    transform: skewX(var(--upright));
+  }
+
+  /* Bottom left: Back, and Autoplay beside it on a beatmap. */
+  .actions button#back,
+  .actions:has(#watch-chart:not([hidden])) button#back {
+    width: 128px;
+    height: 46px;
+    margin: 0;
+    padding: 0 18px 0 10px;
+    gap: 8px;
+    border-radius: 8px;
+    background: #df309f;
+    box-shadow: 0 3px 10px #0008;
+    font: 600 16px Fredoka;
+  }
+  .actions button#back svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 3.5;
+  }
+  .actions:has(#watch-chart:not([hidden])) button#watch-chart {
+    height: 46px;
+    margin: 0;
+    padding: 0 16px 0 13px;
+    gap: 8px;
+    border-radius: 8px;
+    background: var(--pill-bg, #252b30e8);
+    box-shadow: 0 2px 6px #0007;
+    font: 600 14px Fredoka;
+  }
+  .actions #watch-chart svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+/* == Portrait settings and volume == */
+@media (orientation: portrait) and (max-width: 760px) {
+  /* Volume: the panel spans the screen under the top bar, as before the
+     pills; the pill moves from the wrapper onto the speaker button so the
+     wrapper no longer anchors the panel. */
+  header #audio-controls {
+    position: static;
+  }
+  header #audio-controls::after {
+    display: none;
+  }
+  header #audio-controls > #mute {
+    position: relative;
+    isolation: isolate;
+    height: 100%;
+  }
+  header #audio-controls > #mute::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: #252b30e8;
+    border-radius: 8px;
+    transform: skewX(var(--slant));
+    box-shadow: 0 2px 6px #0007;
+  }
+  #volume-pop {
+    top: calc(100% + 2px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    gap: 10px;
+    padding: 10px 14px 10px 8px;
+    border-radius: 12px;
+    background: #1d2226f5;
+  }
+  #volume-pop #volume-mute {
+    width: 44px;
+    height: 44px;
+  }
+  #volume-pop #volume {
+    height: 44px;
+  }
+  #volume-pop #level {
+    min-width: 3.2em;
+    text-align: right;
+    font: 600 15px Fredoka;
+  }
+
+  /* Settings: full screen under the top bar, section chips that scroll
+     sideways and stay put, and compact rows. */
+  aside[data-key="settings"] {
+    top: var(--bar);
+    bottom: 0;
+    width: 100vw;
+    max-height: none;
+  }
+  [data-key="settings"] #panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  [data-key="settings"] .categories {
+    flex: none;
+    gap: 6px;
+    padding: 10px 56px 10px 12px;
+    scrollbar-width: none;
+  }
+  [data-key="settings"] .categories button {
+    flex: none;
+    gap: 6px;
+    padding: 9px 13px;
+    border-radius: 18px;
+    background: #34323e;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  [data-key="settings"] .categories svg {
+    display: block;
+    width: 16px;
+  }
+  aside[data-key="settings"] #dismiss {
+    top: 10px;
+    right: 10px;
+    width: 38px;
+    height: 38px;
+    background: #34323e;
+  }
+  [data-key="settings"] .preferences {
+    flex: 1;
+    min-height: 0;
+    padding: 6px 16px 24px;
+    font-size: 14px;
+  }
+  [data-key="settings"] .preferences h2 {
+    font-size: 26px !important;
+    margin: 4px 0 10px;
+  }
+  [data-key="settings"] #findPref {
+    padding-block: 10px;
+    font-size: 15px;
+  }
+  [data-key="settings"] .preferences h3 {
+    font-size: 19px;
+    margin: 22px 0 10px;
+  }
+  [data-key="settings"] .preferences :is(h4, h5) {
+    margin: 12px 0 8px 2px;
+    font-size: 14px !important;
+  }
+  [data-key="settings"] .quick {
+    padding: 11px;
+    font-size: 15px;
+  }
+  [data-key="settings"] .toggle-row label {
+    min-height: 44px;
+  }
+}
+
+/* Phones: the top bar is clear pills, so the shade behind open panels covers
+   the whole screen, behind the pills too. The pills stay above it. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  #shade {
+    inset: 0;
+  }
+}
+
+/* == Portrait toolbar == */
+/* Upright phones, like landscape: Mods and Random sit beside the search under
+   the selection card, Options is left to the top bar's Settings, and Back
+   (with Autoplay on a map) floats at the bottom left over the list. The
+   card's height varies, so the bars' contents join the library's grid
+   instead of being placed by offsets. Rows: card, toolbar, Sort/Group
+   (only while the filter is open), list, bottom buttons. */
+@media (orientation: portrait) and (max-width: 760px) {
+  #library {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) 64px;
+    column-gap: 0;
+  }
+  #library .details {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .collection,
+  .filters,
+  .actions {
+    display: contents;
+  }
+  .filters .query {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: center;
+    margin: 8px 10px 6px 6px;
+    height: 40px;
+  }
+  .filters label {
+    grid-row: 3;
+    margin: 0 0 6px;
+  }
+  .filters label:has(#sort) {
+    grid-column: 1 / 3;
+    margin-left: 10px;
+    margin-right: 6px;
+  }
+  .filters label:has(#group) {
+    grid-column: 3;
+    margin-right: 10px;
+  }
+  #projects {
+    grid-column: 1 / -1;
+    grid-row: 4 / 6;
+  }
+  .actions [data-page="settings"] {
+    display: none;
+  }
+  .actions #mods,
+  .actions #random,
+  .actions:has(#watch-chart:not([hidden])) :is(#mods, #random) {
+    grid-row: 2;
+    align-self: center;
+    width: auto;
+    max-width: none;
+    height: 40px;
+    margin: 8px 0 6px;
+    padding: 0 11px;
+    flex-direction: row;
+    gap: 5px;
+    font-size: 12px;
+    background: #252b30e8;
+    box-shadow: 0 2px 6px #0007;
+  }
+  .actions #mods {
+    grid-column: 1;
+    margin-left: 20px !important;
+  }
+  .actions #random {
+    grid-column: 2;
+    margin-left: 6px !important;
+  }
+  .actions :is(#mods, #random)[aria-pressed="true"],
+  .actions :is(#mods, #random):is(:hover, :focus-visible) {
+    background: var(--highlight);
+  }
+  .actions :is(#mods, #random):after {
+    inset: auto 14% 0;
+    height: 2px;
+  }
+  .actions #back,
+  .actions #watch-chart,
+  .actions:has(#watch-chart:not([hidden])) :is(#back, #watch-chart) {
+    z-index: 3;
+    grid-row: 5;
+    align-self: center;
+    justify-self: start;
+    width: auto;
+    max-width: none;
+    height: 44px;
+    margin: 0;
+    padding: 0 16px 0 12px;
+    flex: none;
+    flex-direction: row;
+    gap: 6px;
+    font-size: 13px;
+    box-shadow: 0 3px 8px #0007;
+  }
+  /* Back and Autoplay split the room left of the rosu! circle in half. */
+  #library {
+    --half: calc((100vw - 18px - 8px - 124px) / 2);
+  }
+  /* Back and Autoplay span the whole row so their widths don't stretch
+     the Mods column above them. */
+  .actions #back {
+    grid-column: 1 / -1;
+    margin-left: 18px !important;
+    /* Upright there's room for a longer Back, the same on projects and maps. */
+    width: var(--half) !important;
+    min-width: 0 !important;
+    justify-content: center;
+  }
+  .actions #watch-chart {
+    grid-column: 1 / -1;
+    width: var(--half) !important;
+    justify-content: center;
+    margin-left: calc(18px + var(--half) + 8px) !important;
+    background: #252b30e8;
+  }
+  #music-disc {
+    z-index: 3;
+  }
+}
+
+/* Phones: with nothing matching, "Clear filters" sits in the middle of the
+   list area instead of at its top edge, behind the floating controls. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  #projects:has(> #reset-filters) {
+    display: grid;
+    place-items: center;
+  }
+  #projects > #reset-filters {
+    margin: 0;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  /* The search shares its row with Mods and Random: drop the match count. */
+  #matches {
+    display: none;
+  }
+}
+
+/* Phones: Notifications and the profile open over the top bar, from the top
+   edge to the bottom. Their ✕ or a tap on the shade closes them. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  aside:is([data-key="alerts"], [data-key="about"]) {
+    z-index: 6;
+    top: 0;
+    bottom: 0;
+    max-height: none;
+  }
+}
+/* Settings gets the same treatment, and more width sideways. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  aside[data-key="settings"] {
+    z-index: 6;
+    top: 0;
+    bottom: 0;
+    max-height: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  aside[data-key="settings"] {
+    width: min(64vw, 620px);
+  }
+}
+/* Upright, the profile is a drawer, not the whole screen. */
+@media (orientation: portrait) and (max-width: 760px) {
+  aside[data-key="about"] {
+    width: min(84vw, 340px);
+  }
+}
+/* Upright Settings: the section chips stop short of the ✕ instead of
+   scrolling under it, and fade out at that edge. */
+@media (orientation: portrait) and (max-width: 760px) {
+  [data-key="settings"] .categories {
+    margin-right: 56px;
+    padding-right: 12px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+  }
+}
+/* Upright, Now playing spans the screen under the top bar, like Volume. */
+@media (orientation: portrait) and (max-width: 760px) {
+  aside[data-key="player"] {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: calc(var(--bar) + 2px);
+    border-radius: 12px;
+  }
+}
