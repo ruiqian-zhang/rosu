@@ -370,7 +370,10 @@ let previewGain, previewAnalyser, previewBins, fadeTimer, previewRequest = 0, pr
 // The menu's circle spectrum reads the playing preview. It taps the signal
 // before the volume gain, so muting doesn't flatten the visualizer.
 export function previewSpectrum() {
-  if (!previewAnalyser || preview.paused || !previewLevel) return null;
+  if (preview.paused || !previewLevel) return null;
+  // The default music can start before the audio context is allowed to run,
+  // so wire the analyser as soon as it is.
+  if (!previewAnalyser && !connectPreview(previewContext)) return null;
   previewAnalyser.getByteFrequencyData(previewBins);
   return previewBins;
 }
@@ -400,23 +403,29 @@ function fadePreview(target, duration) {
   step();
 }
 
+// Mobile browsers may ignore media element volume. Route the preview through
+// the same unlocked Web Audio context as the interface once it is running.
+// Returns whether the analyser is connected.
+let previewContext;
+function connectPreview(context) {
+  if (previewGain) return true;
+  if (context?.state !== "running") return false;
+  previewGain = context.createGain();
+  previewAnalyser = context.createAnalyser();
+  previewAnalyser.fftSize = 1024;
+  previewAnalyser.smoothingTimeConstant = 0.72;
+  previewBins = new Uint8Array(previewAnalyser.frequencyBinCount);
+  const source = context.createMediaElementSource(preview);
+  source.connect(previewAnalyser);
+  source.connect(previewGain).connect(context.destination);
+  preview.volume = 1;
+  previewVolume();
+  return true;
+}
 async function playPreview(delay) {
   const request = ++previewRequest;
   clearInterval(fadeTimer);
-  // Mobile browsers may ignore media element volume. Route the preview through
-  // the same unlocked Web Audio context as the interface when available.
-  const context = unlockSounds();
-  if (!previewGain && context?.state === "running") {
-    previewGain = context.createGain();
-    previewAnalyser = context.createAnalyser();
-    previewAnalyser.fftSize = 1024;
-    previewAnalyser.smoothingTimeConstant = 0.72;
-    previewBins = new Uint8Array(previewAnalyser.frequencyBinCount);
-    const source = context.createMediaElementSource(preview);
-    source.connect(previewAnalyser);
-    source.connect(previewGain).connect(context.destination);
-    preview.volume = 1;
-  }
+  connectPreview((previewContext = unlockSounds()));
   previewVolume();
   try {
     // Keep play() in the original gesture. Only the audible fade waits for
