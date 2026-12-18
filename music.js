@@ -3,6 +3,7 @@
 const $ = (selector) => document.querySelector(selector);
 const volume = $("#volume");
 const mute = $("#mute");
+const muteToggle = $("#volume-mute");
 volume.value = localStorage.getItem("musicVolume") ?? 35;
 let lastVolume = Number(volume.value) || 35;
 
@@ -11,11 +12,14 @@ function adjust() {
   if (value) lastVolume = value;
   localStorage.setItem("musicVolume", value);
   $("#level").textContent = value + "%";
-  mute.setAttribute("aria-label", phone.matches ? "Volume" : value ? "Mute" : "Unmute");
-  mute.setAttribute("aria-pressed", String(!value));
+  // The speaker icons show the muted state; the header button opens the
+  // slider, and the toggle inside it mutes.
+  mute.dataset.muted = muteToggle.dataset.muted = String(!value);
+  muteToggle.setAttribute("aria-label", value ? "Mute" : "Unmute");
+  muteToggle.setAttribute("aria-pressed", String(!value));
 }
 volume.addEventListener("input", adjust);
-// On phones the speaker button opens a larger slider instead of muting.
+// The speaker button drops a volume slider out of the top bar.
 const phone = matchMedia("(max-width: 760px)");
 const pop = $("#volume-pop");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -40,7 +44,7 @@ function showSlider(open) {
   } else {
     slide = pop.animate(
       {
-        clipPath: ["inset(0 0 100% 0 round 12px)", "inset(0 0 0 0 round 12px)"],
+        clipPath: ["inset(0 0 100% 0)", "inset(0 0 0 0)"],
         translate: ["0 -14px", "0 0"],
       },
       { duration: 200, easing: "cubic-bezier(.2, .8, .3, 1)" },
@@ -52,8 +56,14 @@ function showSlider(open) {
     slide = null;
   };
 }
+mute.setAttribute("aria-label", "Volume");
+mute.setAttribute("aria-controls", "volume-pop");
 mute.onclick = () => {
-  if (phone.matches) return showSlider(!pop.classList.contains("open"));
+  const open = !pop.classList.contains("open") || slide?.playbackRate < 0;
+  showSlider(open);
+  if (open) volume.focus({ preventScroll: true });
+};
+muteToggle.onclick = () => {
   volume.value = Number(volume.value) ? 0 : lastVolume;
   volume.dispatchEvent(new Event("input"));
 };
@@ -61,7 +71,9 @@ document.addEventListener("pointerdown", (event) => {
   if (!event.target.closest("#volume-pop, #mute")) showSlider(false);
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") showSlider(false);
+  if (event.key !== "Escape" || !pop.classList.contains("open")) return;
+  if (pop.contains(document.activeElement)) mute.focus({ preventScroll: true });
+  showSlider(false);
 });
 phone.addEventListener("change", () => {
   showSlider(false);

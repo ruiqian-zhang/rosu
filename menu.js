@@ -31,7 +31,7 @@ export function initMenu(settings) {
     resume: "Education and experience",
     blog: "Read engineering notes",
     contact: "Get in touch",
-    mute: "toggle music sound",
+    mute: "adjust the volume",
     full: "toggle fullscreen mode",
   };
   let activeHint;
