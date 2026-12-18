@@ -1671,7 +1671,11 @@ aside[data-key="settings"] .quick {
   border-radius: 7px;
 }
 #projects {
-  --row-offset: 18%;
+  /* Room on the left for the selected group to protrude into. */
+  --row-offset: 24%;
+  /* Its own stacking layer, so rows (z-index 2) scroll beneath the search
+     and sort panel instead of drawing over it. */
+  z-index: 0;
   position: absolute;
   inset: 0 0 calc(-1 * clamp(52px, 6.2dvh, 76px));
   overflow-y: auto;
@@ -1766,7 +1770,13 @@ aside[data-key="settings"] .quick {
 .project-entry,
 .beatmap-entry {
   --step: clamp(13px, .94vw, 20px);
-  --indent: calc(var(--row-offset) + var(--curve, 0%) - min(24px, var(--row-offset)) * var(--open, 0));
+  /* The selected group protrudes out of the list: its header furthest, by
+     --lift; its children past the unselected rows; the picked child between.
+     --open and --picked are eased by selector-motion.js, so the length
+     change follows the expand and fold. */
+  --lift: min(clamp(80px, 9vw, 170px), var(--row-offset));
+  --base: calc(var(--row-offset) + var(--curve, 0%));
+  --indent: calc(var(--base) - var(--lift) * var(--open, 0));
   position: relative;
   height: calc(var(--pitch) + var(--child) * var(--count) * var(--open, 0));
   transform-origin: right top;
@@ -1781,7 +1791,7 @@ aside[data-key="settings"] .quick {
   position: absolute;
   right: 0;
   top: calc((var(--pitch) + var(--slot) * var(--child)) * var(--open, 0));
-  width: calc(100% - var(--indent) - var(--step) - var(--bend, 0%) - 20px * (1 - var(--picked, 0)));
+  width: calc(100% - var(--base) - var(--bend, 0%) + var(--lift) * var(--open, 0) * (0.25 + 0.45 * var(--picked, 0)));
   height: calc(var(--child) - 4px);
   opacity: min(1, var(--open, 0) * 1.2);
 }
@@ -2135,7 +2145,8 @@ aside[data-key="settings"] .quick {
   }
 
   #projects {
-    --row-offset: 2%;
+    /* Leaves room on the left for the selected group to protrude. */
+    --row-offset: 16%;
   }
   .filters {
     padding: 8px 8px 8px 24px;
