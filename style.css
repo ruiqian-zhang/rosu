@@ -2205,7 +2205,7 @@ aside[data-key="settings"] .quick {
     height: 100%;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   #library {
     grid-template-columns: 100%;
     grid-template-rows: auto minmax(0, 1fr) 55px;

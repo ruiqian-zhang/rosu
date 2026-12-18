@@ -1293,3 +1293,17 @@
     filter: none;
   }
 }
+
+/* Landscape: rows fade into a dark band as they pass under the floating
+   top bar and search row, so their text doesn't show through the pills. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .collection::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 104px;
+    pointer-events: none;
+    background: linear-gradient(#0b0e12f2 62%, #0b0e1200);
+  }
+}

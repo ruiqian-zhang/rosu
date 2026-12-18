@@ -226,7 +226,7 @@
     margin-block: 6px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   #library #byline,
   #library #meta-line span,
   #library #info-tab,
