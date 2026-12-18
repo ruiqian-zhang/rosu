@@ -1,10 +1,11 @@
 /* Leave the clickable circle stable while the artwork pulses. */
 body #disc {
-  transform-origin: 0 0;
+  transform-origin: 50% 50%;
   transition:
     scale 170ms cubic-bezier(0.16, 0.85, 0.35, 1.25),
     width 400ms cubic-bezier(0.24, 0.8, 0.24, 1),
     height 400ms cubic-bezier(0.24, 0.8, 0.24, 1),
+    margin 400ms cubic-bezier(0.24, 0.8, 0.24, 1),
     left 435ms 55ms cubic-bezier(0.22, 0.78, 0.21, 1),
     top 435ms 55ms cubic-bezier(0.22, 0.78, 0.21, 1);
 }
@@ -29,9 +30,10 @@ body:not(.collapsed) main nav {
     transform 285ms 140ms cubic-bezier(0.24, 0.85, 0.28, 1.08),
     opacity 165ms 130ms ease-out;
 }
+/* --beat follows the BPM of the playing beatmap (set in freedom.js). */
 #disc .face,
 #disc #spectrum {
-  animation: disc-beat 540ms ease-out infinite;
+  animation: disc-beat var(--beat, 540ms) ease-out infinite;
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.motion-off) :is(#disc, #music-disc) .face::before {
@@ -130,7 +132,7 @@ body.motion-off .triangles {
 #music-disc > * {
   --beat-peak: 1.006;
   --beat-low: .998;
-  animation: disc-beat 540ms ease-out infinite;
+  animation: disc-beat var(--beat, 540ms) ease-out infinite;
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.motion-off) {
@@ -169,13 +171,13 @@ body.motion-off .triangles {
     }
   }
   body:not(.motion-off) :is(#disc, #music-disc):hover {
-    animation: disc-flash var(--hover-beat) ease-out infinite;
+    animation: disc-flash var(--beat, var(--hover-beat)) ease-out infinite;
   }
   :is(#disc, #music-disc):hover > *,
   #disc:hover #spectrum {
     --beat-peak: 1.035;
     --beat-low: 0.992;
-    animation: hover-pulse var(--hover-beat) ease-out infinite;
+    animation: hover-pulse var(--beat, var(--hover-beat)) ease-out infinite;
     transition-duration: 100ms;
   }
 }

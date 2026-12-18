@@ -10,7 +10,7 @@ import {
 import "./selector.css";
 
 const $ = (s) => document.querySelector(s);
-const charts = import.meta.glob("./autoplay/*.txt", {
+const charts = import.meta.glob("./autoplay/**/*.txt", {
   query: "?raw",
   import: "default",
 });
@@ -31,11 +31,11 @@ const meta = (items) => {
   }
 };
 
-async function density(element, id) {
+async function density(element, path, duration) {
   try {
-    const chart = await charts["./autoplay/" + id + ".txt"]();
+    const chart = await charts[path]();
     if (!element.isConnected) return;
-    const counts = Array(131).fill(0);
+    const counts = Array(Math.ceil(duration / 2) + 1).fill(0);
     for (const line of chart.split("[HitObjects]")[1].trim().split(/\r?\n/)) {
       const time = Number(line.split(",")[2]);
       if (Number.isFinite(time)) counts[Math.floor(time / 2000)]++;
@@ -51,6 +51,7 @@ async function density(element, id) {
 }
 
 export function renderDetails(entry, map, speed) {
+  const set = entry.map;
   const preview = $("#preview");
   const [month] = entry.tag.split(" · ");
   const primary = $("#info-tab"),
@@ -59,8 +60,9 @@ export function renderDetails(entry, map, speed) {
   if (map) {
     meta([
       [Layers, map[2].toLocaleString("en-US") + " objects"],
-      [Clock, "04:21"],
-      [Gauge, Math.round(222.22 * speed) + " BPM"],
+      [Clock, Math.floor(set.duration / 60).toString().padStart(2, "0") + ":" +
+        (set.duration % 60).toString().padStart(2, "0")],
+      [Gauge, Math.round(set.bpm * speed) + " BPM"],
     ]);
   } else {
     meta([
@@ -118,12 +120,12 @@ export function renderDetails(entry, map, speed) {
     preview.innerHTML =
       slab(
         `<div class="specs">${fields([
-          ["Creator", "FrenZ396"],
+          ["Creator", set.creator],
           [
             "Source",
-            '<a href="https://osu.ppy.sh/beatmapsets/1074758" target="_blank" rel="noopener">osu! ↗</a>',
+            `<a href="https://osu.ppy.sh/beatmapsets/${set.set}" target="_blank" rel="noopener">osu! ↗</a>`,
           ],
-          ["Artist", "xi"],
+          ["Artist", set.artist],
           ["Mode", "Standard"],
           ["Difficulty", name],
           [
@@ -152,7 +154,7 @@ export function renderDetails(entry, map, speed) {
         )}</div>`,
       ) +
       slab('<b>Object density</b><div class="density"></div>');
-    density(preview.querySelector(".density"), id);
+    density(preview.querySelector(".density"), map[10], set.duration);
   }
   primary.onclick = () => display(false);
   secondary.onclick = () => display(true);

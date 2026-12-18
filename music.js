@@ -1,17 +1,8 @@
-import playlist from "./playlist.json";
-import { level } from "./mixer.js";
-
-const tracks = playlist.filter((song) => song.id);
+// Master volume and mute in the top bar. Music comes from the beatmap sets
+// (see freedom.js); each audio source applies the volume through mixer.js.
 const $ = (selector) => document.querySelector(selector);
 const volume = $("#volume");
 const mute = $("#mute");
-let index = 0;
-let player;
-let ready = false;
-let active = false;
-let requested = false;
-let failures = 0;
-let retry;
 volume.value = localStorage.getItem("musicVolume") ?? 35;
 let lastVolume = Number(volume.value) || 35;
 
@@ -20,106 +11,60 @@ function adjust() {
   if (value) lastVolume = value;
   localStorage.setItem("musicVolume", value);
   $("#level").textContent = value + "%";
-  mute.setAttribute("aria-label", value ? "Mute" : "Unmute");
+  mute.setAttribute("aria-label", phone.matches ? "Volume" : value ? "Mute" : "Unmute");
   mute.setAttribute("aria-pressed", String(!value));
-  if (!ready) return;
-  // The embedded player only accepts whole percentages.
-  const gain = level(1);
-  player.setVolume(gain ? Math.max(1, Math.round(gain * 100)) : 0);
-  if (value) player.unMute();
-  else player.mute();
 }
-volume.oninput = adjust;
+volume.addEventListener("input", adjust);
+// On phones the speaker button opens a larger slider instead of muting.
+const phone = matchMedia("(max-width: 760px)");
+const pop = $("#volume-pop");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let slide;
+// Like the other top-bar panels, the slider swipes down out of the top bar.
+// It lives inside the bar, so it unrolls from the bar's edge instead of
+// sliding beneath it.
+function showSlider(open) {
+  const wasOpen = pop.classList.contains("open") && slide?.playbackRate !== -1;
+  mute.setAttribute("aria-expanded", String(open));
+  if (open === wasOpen) return;
+  const motion = !still.matches && !document.body.classList.contains("motion-off");
+  if (open) pop.classList.add("open");
+  if (!motion) {
+    slide?.cancel();
+    slide = null;
+    pop.classList.toggle("open", open);
+    return;
+  }
+  if (slide) {
+    slide.reverse();
+  } else {
+    slide = pop.animate(
+      {
+        clipPath: ["inset(0 0 100% 0 round 12px)", "inset(0 0 0 0 round 12px)"],
+        translate: ["0 -14px", "0 0"],
+      },
+      { duration: 200, easing: "cubic-bezier(.2, .8, .3, 1)" },
+    );
+    if (!open) slide.reverse();
+  }
+  slide.onfinish = () => {
+    if (slide.playbackRate < 0) pop.classList.remove("open");
+    slide = null;
+  };
+}
 mute.onclick = () => {
+  if (phone.matches) return showSlider(!pop.classList.contains("open"));
   volume.value = Number(volume.value) ? 0 : lastVolume;
   volume.dispatchEvent(new Event("input"));
 };
-adjust();
-
-function display() {
-  const song = tracks[index];
-  $("#watch").href = "https://www.youtube.com/watch?v=" + song.id;
-  $("#queue").value = String(index);
-  $("#status").textContent = "";
-}
-tracks.forEach((song, i) =>
-  $("#queue").add(
-    new Option(i + 1 + ". " + song.title + " · " + song.artist, i),
-  ),
-);
-display();
-
-function select(i, manual = true) {
-  if (!active && manual)
-    document.querySelector("header [data-page=player]").click();
-  clearTimeout(retry);
-  if (manual) failures = 0;
-  index = (i + tracks.length) % tracks.length;
-  requested = true;
-  display();
-  if (ready) player.loadVideoById(tracks[index].id);
-}
-$("#queue").onchange = (e) => select(Number(e.target.value));
-$("#previous").onclick = () => select(index - 1);
-$("#next").onclick = () => select(index + 1);
-
-function error() {
-  $("#status").textContent = "Unavailable here · Try Next or open YouTube";
-  if (active && ++failures < 4) {
-    clearTimeout(retry);
-    retry = setTimeout(() => select(index + 1, false), 1100);
-  }
-}
-
-window.onYouTubeIframeAPIReady = () => {
-  player = new YT.Player("video", {
-    width: "100%",
-    height: "100%",
-    videoId: tracks[index].id,
-    playerVars: { playsinline: 1, origin: location.origin, rel: 0 },
-    events: {
-      onReady() {
-        ready = true;
-        adjust();
-        if (active && requested) player.loadVideoById(tracks[index].id);
-      },
-      onStateChange({ data }) {
-        if (data === YT.PlayerState.PLAYING) {
-          if (!active) {
-            player.pauseVideo();
-            return;
-          }
-          clearTimeout(retry);
-          failures = 0;
-          requested = true;
-          $("#status").textContent = "";
-        } else if (data === YT.PlayerState.ENDED && active)
-          select(index + 1, false);
-        else if (data === YT.PlayerState.PAUSED && active) requested = false;
-      },
-      onAutoplayBlocked() {
-        $("#status").textContent = "Press Play in the video to start";
-      },
-      onError: error,
-    },
-  });
-};
-const script = document.createElement("script");
-script.src = "https://www.youtube.com/iframe_api";
-script.onerror = () => {
-  $("#status").textContent = "Player unavailable · Open YouTube";
-};
-document.head.append(script);
-
-export function showMusic(visible, start = false) {
-  active = visible && $("footer").getClientRects().length > 0;
-  clearTimeout(retry);
-  if (start) requested = true;
-  if (!ready) return;
-  if (!active) player.pauseVideo();
-  else if (requested) player.loadVideoById(tracks[index].id);
-}
-
-window.addEventListener("resize", () => {
-  if (active && !$("footer").getClientRects().length) showMusic(false);
+document.addEventListener("pointerdown", (event) => {
+  if (!event.target.closest("#volume-pop, #mute")) showSlider(false);
 });
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") showSlider(false);
+});
+phone.addEventListener("change", () => {
+  showSlider(false);
+  adjust();
+});
+adjust();

@@ -1,8 +1,11 @@
 import "./freedom.css";
 import { level } from "./mixer.js";
 import { unlockSounds, hitSample } from "./sounds.js";
-import bundledSong from "./autoplay/freedom.mp3";
-const bundledCharts = import.meta.glob("./autoplay/*.txt", {query:"?raw",import:"default"});
+import freedomSong from "./autoplay/freedom.mp3";
+import freedomCover from "./autoplay/freedom.jpg";
+import circlesSong from "./autoplay/circles/circles.mp3";
+import circlesCover from "./autoplay/circles/circles.jpg";
+export const bundledCharts = import.meta.glob("./autoplay/**/*.txt", {query:"?raw",import:"default"});
 let activeMods;
 import { unzipSync, strFromU8 } from "fflate";
 import { parseChart } from "./chart.js";
@@ -12,7 +15,7 @@ import { showResults } from "./results.js";
 
 const game = document.createElement("dialog");
 game.id = "freedom";
-game.setAttribute("aria-label", "FREEDOM DiVE rhythm player");
+game.setAttribute("aria-label", "FREEDOM DiVE↓ rhythm player");
 game.innerHTML = `<canvas id="field"></canvas>
 <div id="game-hud" hidden>
 <div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>♥</span><div><i></i></div></div>
@@ -47,12 +50,61 @@ let replay = false,
   rating;
 let retries = 0;
 const audio = new Audio();
-export const difficulties = [
-  ["Insane", "insane", 968, 9, 424, 542, 8, 4.5, "#ef65bd"],
-  ["Extra", "extra", 1303, 9.3, 775, 526, 8.8, 5, "#8561da"],
-  ["Extreme", "extreme", 1579, 9.6, 1084, 493, 9.2, 5.5, "#5956cf"],
-  ["ENDLESS DiMENSiONS", "endless", 2009, 9.8, 1553, 454, 9.6, 6, "#383baa"],
+// Each playable set. A difficulty is [label, score id, objects, AR, circles,
+// sliders, OD, HP, color, CS, bundled chart]. Score ids key local rankings, so
+// they must stay unique across sets. Star ratings come from rosu-pp-js 4.0.1.
+export const beatmaps = [
+  {
+    key: "FREEDOM DiVE↓",
+    title: "FREEDOM DiVE↓",
+    artist: "xi",
+    creator: "FrenZ396",
+    set: 1074758,
+    released: "January 2021",
+    bpm: 222.22,
+    // First beat in ms, from the first uninherited timing point.
+    offset: 2133,
+    duration: 261,
+    song: freedomSong,
+    cover: freedomCover,
+    // PreviewTime is 164126 ms on all four bundled difficulties.
+    preview: 164.126,
+    stars: [5.33, 6.5, 7.36, 7.97],
+    difficulties: [
+      ["Insane", "insane", 968, 9, 424, 542, 8, 4.5, "#ef65bd", 4, "./autoplay/insane.txt"],
+      ["Extra", "extra", 1303, 9.3, 775, 526, 8.8, 5, "#8561da", 4, "./autoplay/extra.txt"],
+      ["Extreme", "extreme", 1579, 9.6, 1084, 493, 9.2, 5.5, "#5956cf", 4, "./autoplay/extreme.txt"],
+      ["ENDLESS DiMENSiONS", "endless", 2009, 9.8, 1553, 454, 9.6, 6, "#383baa", 4, "./autoplay/endless.txt"],
+    ],
+    // Development can read the original archive from Downloads instead.
+    archive: "031a19ddde64d74230bf064f7469254824de5be6de2b27ae1eb14cd43976566c",
+  },
+  {
+    key: "circles!",
+    title: "circles!",
+    artist: "nekodex",
+    creator: "Affirmation",
+    set: 2242407,
+    released: "September 2024",
+    bpm: 184,
+    offset: 2581,
+    duration: 140,
+    song: circlesSong,
+    cover: circlesCover,
+    preview: 2.499,
+    stars: [2.11, 2.46, 3.38, 4.66],
+    difficulties: [
+      ["Easy", "circles-easy", 200, 3.4, 84, 113, 1.3, 1.7, "#4fc3f7", 2.9, "./autoplay/circles/easy.txt"],
+      ["Normal", "circles-normal", 303, 5.5, 112, 191, 3.8, 3.4, "#4fe0c0", 3.2, "./autoplay/circles/normal.txt"],
+      ["Hard", "circles-hard", 395, 7.6, 152, 243, 5.6, 4.2, "#b5e655", 3.8, "./autoplay/circles/hard.txt"],
+      ["Insane", "circles-insane", 496, 9, 252, 244, 7.6, 4.8, "#ff8a5c", 4, "./autoplay/circles/insane.txt"],
+    ],
+  },
 ];
+// circles! is the default music; afterwards the most recent set keeps playing.
+let map = beatmaps[1];
+export const currentBeatmap = () => map;
+const cover = (set) => 'url("' + set.cover + '")';
 let choice = 0,
   speed = 1,
   hidden = false,
@@ -65,8 +117,9 @@ let choice = 0,
   serial = 0;
 let sounds,
   sample,
-  media,
   lastHit = -1;
+// Only FREEDOM DiVE has the development-only local archive import.
+const local = beatmaps[0];
 const file = document.createElement("input");
 file.type = "file";
 file.accept = ".osz";
@@ -90,18 +143,15 @@ async function loadMap(blob) {
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
       (n) => n.toString(16).padStart(2, "0"),
     ).join("");
-    if (
-      hash !==
-      "031a19ddde64d74230bf064f7469254824de5be6de2b27ae1eb14cd43976566c"
-    )
-      throw Error();
-    if (id !== serial || media) return;
+    if (hash !== local.archive) throw Error();
+    if (id !== serial || local.media) return;
     const files = unzipSync(new Uint8Array(bytes));
     const url = (name, type) =>
       URL.createObjectURL(new Blob([files[name]], { type }));
-    media = {
+    local.media = {
       hit: files["normal-hitnormal22.wav"],
-      charts: difficulties.map(([, key]) =>
+      song: url("audio.mp3", "audio/mpeg"),
+      charts: local.difficulties.map(([, key]) =>
         strFromU8(
           files[
             Object.keys(files).find((name) =>
@@ -111,8 +161,8 @@ async function loadMap(blob) {
         ),
       ),
     };
-    audio.src = url("audio.mp3", "audio/mpeg");
     if (game.open) {
+      if (map !== local) return;
       if (musicOnly.matches) game.close();
       else picker();
     }
@@ -146,7 +196,7 @@ const action = (id, text, primary = false) =>
   "</button>";
 const metadata = () =>
   [
-    difficulties[choice][0],
+    map.difficulties[choice][0],
     speed + "×",
     hidden ? "Hidden" : "",
     auto ? "Autoplay" : "",
@@ -203,7 +253,11 @@ function showPanel(title, info, body, actions) {
   hud.hidden = true;
   panel.hidden = false;
   panel.innerHTML =
-    '<p class="game-kicker">xi · mapped by FrenZ396</p><h2>' +
+    '<p class="game-kicker">' +
+    map.artist +
+    " · mapped by " +
+    map.creator +
+    "</p><h2>" +
     title +
     '</h2><p class="game-info">' +
     info +
@@ -221,10 +275,12 @@ function picker(error = "") {
   ctx.resetTransform();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   showPanel(
-    "FREEDOM DiVE↓",
-    error || "222.22 BPM · 4 min 21 sec" + (activeMods.nf ? " · No Fail" : ""),
+    map.title,
+    error ||
+      map.bpm + " BPM · " + Math.floor(map.duration / 60) + " min " + (map.duration % 60) + " sec" +
+      (activeMods.nf ? " · No Fail" : ""),
     '<div class="difficulties">' +
-      difficulties
+      map.difficulties
         .map(
           ([label, , count, ar], i) =>
             '<button data-diff="' +
@@ -268,11 +324,16 @@ function prepareMap() {
   return preload;
 }
 const preview = new Audio();
-// PreviewTime is 164126 ms on all four bundled difficulties.
-const bundledPreviewTime = 164.126;
 export const musicOnly = matchMedia(
   "(max-width:760px), (pointer:coarse) and (hover:none)",
 );
+export const previewPaused = () => preview.paused;
+export const previewProgress = () =>
+  preview.duration && preview.dataset.set === map.key ? preview.currentTime / preview.duration : 0;
+export function seekPreview(fraction) {
+  if (!preview.duration || preview.dataset.set !== map.key) return;
+  preview.currentTime = Math.max(0, Math.min(1, fraction)) * preview.duration;
+}
 export function musicLabel() {
   return preview.paused ? "Play music" : "Pause music";
 }
@@ -286,8 +347,33 @@ export function togglePreview() {
   else playPreview(0);
 }
 preview.loop = true;
+// Pulse the menu circles on the beat of the playing set, in phase with it.
+const beatNames = new Set(["disc-beat", "hover-pulse", "disc-flash"]);
+let beatSynced = 0;
+function syncBeat() {
+  const beat = 60000 / map.bpm;
+  document.documentElement.style.setProperty("--beat", beat + "ms");
+  beatSynced = performance.now();
+  if (preview.paused || preview.dataset.set !== map.key) return;
+  const phase = (((preview.currentTime * 1000 - map.offset) % beat) + beat) % beat;
+  for (const el of document.querySelectorAll("#disc, #disc > *, #music-disc > *"))
+    for (const animation of el.getAnimations())
+      if (beatNames.has(animation.animationName)) animation.currentTime = phase;
+}
+for (const name of ["play", "seeked"]) preview.addEventListener(name, syncBeat);
+preview.addEventListener("timeupdate", () => {
+  if (performance.now() - beatSynced > 2000) syncBeat();
+});
+syncBeat();
 let previewActive = false;
-let previewGain, fadeTimer, previewRequest = 0, previewLevel = 0;
+let previewGain, previewAnalyser, previewBins, fadeTimer, previewRequest = 0, previewLevel = 0;
+// The menu's circle spectrum reads the playing preview. It taps the signal
+// before the volume gain, so muting doesn't flatten the visualizer.
+export function previewSpectrum() {
+  if (!previewAnalyser || preview.paused || !previewLevel) return null;
+  previewAnalyser.getByteFrequencyData(previewBins);
+  return previewBins;
+}
 function previewVolume() {
   const value = level(1) * previewLevel;
   if (previewGain) previewGain.gain.value = value;
@@ -322,7 +408,13 @@ async function playPreview(delay) {
   const context = unlockSounds();
   if (!previewGain && context?.state === "running") {
     previewGain = context.createGain();
-    context.createMediaElementSource(preview).connect(previewGain).connect(context.destination);
+    previewAnalyser = context.createAnalyser();
+    previewAnalyser.fftSize = 1024;
+    previewAnalyser.smoothingTimeConstant = 0.72;
+    previewBins = new Uint8Array(previewAnalyser.frequencyBinCount);
+    const source = context.createMediaElementSource(preview);
+    source.connect(previewAnalyser);
+    source.connect(previewGain).connect(context.destination);
     preview.volume = 1;
   }
   previewVolume();
@@ -346,12 +438,27 @@ export function previewMap(selected, immediate = false) {
   }
   if (game.open) return;
   previewActive = true;
-  if (!media && import.meta.env.DEV) prepareMap();
-  if (!preview.src) preview.src = bundledSong;
-  if (preview.paused) preview.currentTime = bundledPreviewTime;
+  if (map === local && !local.media && import.meta.env.DEV) prepareMap();
+  if (preview.dataset.set !== map.key) {
+    preview.pause();
+    preview.src = map.song;
+    preview.dataset.set = map.key;
+  }
+  if (preview.paused) preview.currentTime = map.preview;
   playPreview(preview.paused ? 150 : 0);
 }
-export function openBeatmap(prefs, index, mods, stars) {
+// Switch the set used by the preview and the player. A playing preview of
+// another set stops so the next previewMap(true) starts the new song.
+export function setBeatmap(set) {
+  game.style.setProperty("--freedom-cover", cover(set));
+  game.setAttribute("aria-label", set.title + " rhythm player");
+  if (set === map) return;
+  if (previewActive) previewMap(false, true);
+  map = set;
+  syncBeat();
+}
+export function openBeatmap(prefs, set, index, mods, stars) {
+  setBeatmap(set);
   rating = stars;
   previewMap(false, true);
   activeMods = mods;
@@ -402,7 +509,7 @@ async function start(watch, playback = false) {
   state = "loading";
   const id = serial;
   showPanel(
-    "FREEDOM DiVE↓",
+    map.title,
     "Loading " + metadata(),
     "",
     action("picker", "Cancel"),
@@ -410,7 +517,7 @@ async function start(watch, playback = false) {
   sounds = unlockSounds();
   if (sounds && !sample) {
     hitSample()
-      .then((buffer) => buffer ?? (media && sounds.decodeAudioData(media.hit.slice().buffer)))
+      .then((buffer) => buffer ?? (local.media && sounds.decodeAudioData(local.media.hit.slice().buffer)))
       .then((buffer) => {
         sample = buffer;
       })
@@ -418,9 +525,14 @@ async function start(watch, playback = false) {
   }
   try {
     // Manual and autoplay runs share the selected chart and audio.
-    if (!audio.src) audio.src = bundledSong;
+    const { media } = map;
+    const song = media?.song ?? map.song;
+    if (audio.dataset.src !== song) {
+      audio.src = song;
+      audio.dataset.src = song;
+    }
     const data = media ? media.charts[choice] :
-      await bundledCharts["./autoplay/" + difficulties[choice][1] + ".txt"]();
+      await bundledCharts[map.difficulties[choice][10]]();
     if (id !== serial) return;
     chart = parseChart(data, activeMods);
     run = createRun(chart, auto, hit);
@@ -516,8 +628,9 @@ function summary(done) {
     showResults(
       results,
       run,
-      difficulties[choice],
+      map.difficulties[choice],
       rating,
+      map,
       activeMods,
       retries,
     );

@@ -26,13 +26,11 @@ export function initMenu(settings) {
     settings: "Adjust the menu and background",
     about: "View Ruiqian’s profile",
     alerts: "See recent activity",
-    player: "Choose a song from the playlist",
+    player: "See what’s playing and switch beatmaps",
     projects: "Explore engineering projects",
     resume: "Education and experience",
     blog: "Read engineering notes",
     contact: "Get in touch",
-    previous: "play the previous song",
-    next: "play the next song",
     mute: "toggle music sound",
     full: "toggle fullscreen mode",
   };
@@ -57,13 +55,10 @@ export function initMenu(settings) {
     if (!button.getAttribute("aria-label"))
       button.setAttribute("aria-label", label);
     const home = button.id === "home";
-    const mode = button.parentElement.id === "modes";
-    const left = home || mode || button.dataset.page === "settings";
+    const left = home || button.dataset.page === "settings";
     const description = home
       ? "return to the main menu"
-      : mode
-        ? "use the " + label.toLowerCase()
-        : descriptions[button.dataset.page || button.id];
+      : descriptions[button.dataset.page || button.id];
     if (!description) continue;
     button.removeAttribute("title");
     function reveal() {
@@ -99,7 +94,7 @@ export function initMenu(settings) {
         showHint(event.relatedTarget);
     });
     button.addEventListener("click", () => {
-      if (button.dataset.page || home) hideHint();
+      if (button.dataset.page || home || button.id === "mute") hideHint();
       else if (activeHint === button) reveal();
     });
   }
@@ -123,24 +118,6 @@ export function initMenu(settings) {
     tile.animate(
       [{ filter: "brightness(1.8)" }, { filter: "brightness(1.04)" }],
       { duration: 800, easing: "cubic-bezier(.1, .85, .18, 1)" },
-    );
-  });
-  // Match the circular mode symbols while retaining the site's visualizer modes.
-  const marks = [
-    '<circle cx="14" cy="14" r="9" fill="currentColor"/>',
-    '<circle cx="14" cy="14" r="8"/><path d="M14 6v16"/>',
-    '<g fill="currentColor" stroke="none"><circle cx="12" cy="8" r="2.3"/><circle cx="18" cy="14" r="2.3"/><circle cx="10" cy="19" r="2.3"/></g>',
-    '<path d="M9 10v8m5-13v14m5-9v6"/>',
-  ];
-  const modes = header.querySelectorAll("#modes button");
-  modes.forEach((button, i) => {
-    button.innerHTML =
-      '<svg aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="14" cy="14" r="12.5"/>' +
-      marks[i] +
-      "</svg>";
-    button.setAttribute("aria-pressed", button.classList.contains("active"));
-    button.addEventListener("click", () =>
-      modes.forEach((b) => b.setAttribute("aria-pressed", b === button)),
     );
   });
 }

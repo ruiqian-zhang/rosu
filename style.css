@@ -64,8 +64,7 @@ a:focus-visible {
   outline-offset: -4px;
 }
 header,
-footer,
-#modes {
+footer {
   display: flex;
   align-items: center;
 }
@@ -90,30 +89,6 @@ header svg {
 }
 #home {
   margin-right: 0;
-}
-#modes {
-  height: 100%;
-  background: #ffffff06;
-}
-#modes button {
-  position: relative;
-  min-width: min(var(--bar), 4.15vw);
-}
-#modes button.active {
-  color: #00ffbf;
-}
-#modes button.active:after {
-  content: "";
-  position: absolute;
-  bottom: 2px;
-  width: 46%;
-  height: 3px;
-  background: white;
-  border-radius: 3px;
-}
-#modes svg {
-  width: 26px;
-  height: 26px;
 }
 .space {
   flex: 1;
@@ -217,12 +192,15 @@ footer {
   transform: translateY(-1.15dvh) scale(1.18);
 }
 #disc {
-  width: var(--d);
-  height: var(--d);
+  /* Center with margins, not a percentage transform: WebKit can composite a
+     stale translate while the size transitions, so the circle jumped aside. */
+  --disc: var(--d);
+  width: var(--disc);
+  height: var(--disc);
+  margin: calc(var(--disc) / -2) 0 0 calc(var(--disc) / -2);
   left: 34%;
   top: 50%;
   position: absolute;
-  transform: translate(-50%, -50%);
   border-radius: 50%;
   transition: 0.48s cubic-bezier(0.2, 0.8, 0.23, 1.1);
   container-type: inline-size;
@@ -248,14 +226,39 @@ footer {
   opacity: 0.19;
 }
 .face b {
-  font: 600 41cqw/1 Fredoka;
+  font: 600 29cqw/1 Fredoka;
   letter-spacing: -0.012em;
   transform: translate(-1%, -4%);
   text-shadow: 0 1.4cqw 2cqw #700d4566;
 }
+#start-hint {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5cqw);
+  translate: -50% 0;
+  white-space: nowrap;
+  font: 500 clamp(14px, 4.6cqw, 22px) Fredoka;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 2px 8px #0009;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s, visibility 0.2s;
+}
+.collapsed #start-hint {
+  opacity: 0.9;
+  visibility: visible;
+  animation: start-hint 2.4s ease-in-out infinite;
+}
+@keyframes start-hint {
+  50% {
+    opacity: 0.45;
+  }
+}
 #disc:hover {
   scale: 1.045;
-  transform-origin: 0 0;
+  transform-origin: 50% 50%;
 }
 #disc:active {
   scale: 0.96;
@@ -275,8 +278,7 @@ footer {
 }
 .collapsed #disc {
   left: 50%;
-  width: min(60vh, 72vw);
-  height: min(60vh, 72vw);
+  --disc: min(60vh, 72vw);
 }
 
 footer {
@@ -335,6 +337,9 @@ body.music-hidden footer {
 #mute[aria-pressed="true"] svg:first-child,
 #mute[aria-pressed="false"] svg:last-child {
   display: none;
+}
+#volume-pop {
+  display: contents;
 }
 #volume {
   min-width: 0;
@@ -453,7 +458,6 @@ input[type="checkbox"] {
   :root {
     --d: min(49vw, 30dvh);
   }
-  #modes,
   time {
     display: none;
   }
@@ -603,11 +607,10 @@ footer {
 }
 .collapsed #disc {
   top: 50%;
-  width: min(61dvh, 75vw);
-  height: min(61dvh, 75vw);
+  --disc: min(61dvh, 75vw);
 }
 #disc {
-  transform-origin: 0 0;
+  transform-origin: 50% 50%;
 }
 .selecting main,
 .selecting footer {
@@ -700,16 +703,6 @@ aside {
   width: min(100vw, clamp(365px, 26.4vw, 560px));
   max-height: calc(100dvh - var(--bar));
   overflow: auto;
-  animation: panel 0.22s ease-out;
-}
-aside:is([data-key="about"], [data-key="settings"]) {
-  animation: none;
-}
-@keyframes panel {
-  from {
-    translate: 80% 0;
-    opacity: 0;
-  }
 }
 #panel {
   padding: 22px;
@@ -1020,13 +1013,120 @@ aside[data-key="settings"] {
 .quick + .quick {
   background: #e99c04;
 }
+/* Now playing: a floating card under the top bar, with the set list below. */
 aside[data-key="player"] {
-  width: min(460px, 100vw);
-  height: 56px;
-  animation: none;
+  top: calc(var(--bar) + 8px);
+  right: 8px;
+  width: min(clamp(300px, 29vw, 560px), calc(100vw - 16px));
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  /* The card's type and controls scale with its width. */
+  container-type: inline-size;
+}
+aside[data-key="player"] #dismiss {
+  display: none;
 }
 [data-key="player"] #panel {
-  padding: 12px;
+  padding: 0;
+}
+.np-card {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #0007;
+  background: linear-gradient(#202027c0, #202027e6), var(--cover) center / cover;
+}
+.np-title {
+  display: grid;
+  justify-items: center;
+  padding: 3cqw 14px 1.6cqw;
+  text-align: center;
+}
+.np-title b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 clamp(17px, 5.4cqw, 30px)/1.2 Fredoka;
+}
+.np-title span {
+  font: 600 clamp(12px, 2.9cqw, 16px) Fredoka;
+  color: #eee;
+}
+.np-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.2cqw 2.4cqw;
+  background: #0003;
+}
+.np-controls span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.np-controls button {
+  width: clamp(30px, 7.6cqw, 44px);
+  height: clamp(30px, 7.6cqw, 44px);
+  border-radius: 50%;
+}
+.np-controls svg {
+  width: clamp(18px, 4.6cqw, 26px);
+  height: clamp(18px, 4.6cqw, 26px);
+}
+#np-shuffle,
+#np-list[aria-expanded="true"] {
+  color: #ffcc22;
+}
+.np-controls #np-toggle {
+  width: clamp(36px, 9cqw, 52px);
+  height: clamp(36px, 9cqw, 52px);
+  border: 2.5px solid currentColor;
+}
+#np-toggle svg {
+  fill: currentColor;
+  width: clamp(15px, 3.8cqw, 22px);
+}
+.np-progress {
+  height: clamp(4px, 1.1cqw, 7px);
+  background: #ffcc2244;
+  cursor: pointer;
+}
+.np-progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #ffcc22;
+}
+.np-songs {
+  margin-top: 8px;
+  max-height: min(60dvh, 560px);
+  overflow: auto;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: #343434f5;
+  box-shadow: 0 8px 24px #0007;
+}
+.np-songs[hidden] {
+  display: none;
+}
+.np-songs button {
+  display: block;
+  width: 100%;
+  padding: 4px 10px;
+  text-align: left;
+  font: 500 clamp(14px, 3cqw, 17px) Fredoka;
+  border-radius: 6px;
+}
+.np-songs span {
+  margin-left: 8px;
+  font: 600 clamp(12px, 2.5cqw, 14px) Fredoka;
+  color: #aaa;
+}
+.np-songs [aria-current="true"] {
+  color: #ffcc22;
 }
 .expanded-player footer {
   display: block;
@@ -1144,12 +1244,41 @@ header #audio-controls {
 @media (max-width: 760px) {
   header #previous,
   header #next,
-  #modes,
   time {
     display: none;
   }
   header #audio-controls {
     padding: 0;
+  }
+  /* The speaker button drops a full-width slider below the top bar. */
+  header #volume-pop {
+    display: none;
+  }
+  header #volume-pop.open {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 8px;
+    right: 8px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #19191bf5;
+    box-shadow: 0 8px 24px #0006;
+  }
+  header #volume-pop.open #volume {
+    display: block;
+    flex: 1;
+    width: auto;
+    max-width: none;
+    height: 32px;
+  }
+  header #volume-pop.open #level {
+    display: block;
+    width: 44px;
+    font-size: 15px;
+    text-align: right;
   }
   header button {
     min-width: 40px;
@@ -1170,14 +1299,10 @@ header #audio-controls {
     width: calc(100vw - 56px);
   }
 }
-@media (max-height: 670px), (max-width: 850px) and (orientation: portrait) {
-  body:not(.expanded-player) footer {
-    display: none;
-  }
-}
+
 
 .play-mark text {
-  font: 600 16px Fredoka;
+  font: 600 11.5px Fredoka;
 }
 .tile svg {
   transition: transform 0.23s cubic-bezier(0.16, 0.82, 0.28, 1.24);
@@ -1209,9 +1334,6 @@ header svg {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-#modes button.active {
-  background: linear-gradient(60deg, #292929 65%, transparent 66%);
-}
 header button {
   position: relative;
   isolation: isolate;
@@ -1228,10 +1350,6 @@ header button::before {
 }
 header button:is(.hint-active, :active)::before {
   opacity: 1;
-}
-#modes svg {
-  width: calc(var(--bar) * 0.5);
-  height: auto;
 }
 time {
   flex: 0 0 7em;
@@ -1277,7 +1395,8 @@ time {
 #shade {
   animation: dim 0.24s;
 }
-#shade:has(+ aside:is([data-key="about"], [data-key="settings"])) {
+/* Panels fade the shade in from script, in step with their slide. */
+#shade:has(+ aside) {
   animation: none;
 }
 @keyframes dim {
@@ -1344,7 +1463,8 @@ aside[data-key="settings"] .quick {
 }
 @media (prefers-reduced-motion: reduce) {
   #hint,
-  #shade {
+  #shade,
+  #start-hint {
     animation: none;
   }
 }
@@ -1650,13 +1770,17 @@ aside[data-key="settings"] .quick {
   padding-left: 10px;
   text-align: left;
   font: 600 clamp(12px, 0.8vw, 17px) Fredoka;
+  /* The first two layers round the panel's inner corners against the stripe,
+     like the parent row's art against its tab. */
   background:
+    radial-gradient(circle at 100% 100%, transparent 10px, var(--accent) 10.5px) 0 0 / 11px 11px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 10px, var(--accent) 10.5px) 0 100% / 11px 11px no-repeat,
     linear-gradient(90deg, var(--tint), transparent),
     repeating-linear-gradient(60deg, transparent 0 86px, #ffffff1a 87px 88px),
     repeating-linear-gradient(-60deg, transparent 0 86px, #ffffff1a 87px 88px),
     linear-gradient(var(--tint), var(--tint)) padding-box,
     var(--accent);
-  background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, border-box;
   transition:
     box-shadow 0.2s,
     filter 0.15s;
@@ -1817,7 +1941,10 @@ aside[data-key="settings"] .quick {
   align-items: flex-start;
   justify-content: center;
   border-radius: 10px 0 0 10px;
-  background: linear-gradient(90deg, var(--accent) var(--step), var(--tint) var(--step), #333747ed);
+  background:
+    radial-gradient(circle at 100% 100%, transparent 9px, var(--accent) 9.5px) var(--step) 0 / 10px 10px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 9px, var(--accent) 9.5px) var(--step) 100% / 10px 10px no-repeat,
+    linear-gradient(90deg, var(--accent) var(--step), var(--tint) var(--step), #333747ed);
   padding: 0 0 0 calc(var(--step) + 10px);
   font: 600 clamp(12px, 0.8vw, 17px) Fredoka;
 }

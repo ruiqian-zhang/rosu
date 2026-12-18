@@ -1,6 +1,6 @@
 import { ballAt } from "./chart.js";
 
-// The four FREEDOM DiVE difficulties share these combo colors.
+// Every bundled chart cycles through these four combo colors.
 const colors = ["#84c1ff", "#c0ee64", "#ffb164", "#fce18f"];
 const tau = 2 * Math.PI;
 const clamp = (n) => Math.max(0, Math.min(1, n));

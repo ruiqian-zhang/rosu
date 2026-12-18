@@ -40,7 +40,7 @@ function leaderboard(key, entry) {
   );
 }
 
-export function showResults(root, run, [name, id], rating, mods, retries) {
+export function showResults(root, run, [name, id], rating, map, mods, retries) {
   const { score, accuracy, maxCombo, counts } = run.stats;
   const all = run.objects,
     total = all.length,
@@ -86,8 +86,8 @@ export function showResults(root, run, [name, id], rating, mods, retries) {
   root.style.setProperty("--grade", tone);
   root.innerHTML = `
  <div class="report">
- <div class="report-map"><strong>LOCAL</strong> ${tags}<h1>FREEDOM DiVE↓</h1>xi
- <div><strong>★ ${rating.toFixed(2)}</strong> <b>${name}</b> mapped by FrenZ396</div></div>
+ <div class="report-map"><strong>LOCAL</strong> ${tags}<h1>${map.title}</h1>${map.artist}
+ <div><strong>★ ${rating.toFixed(2)}</strong> <b>${name}</b> mapped by ${map.creator}</div></div>
  <div class="report-user"><span class="avatar"></span><span><b>${mods.watch ? "Autoplay" : "Mckray"}</b>Achieved on ${date(time)}</span></div>
  <div class="report-score" aria-label="Score"><span>${fmt(score)}</span></div>
  <div class="metrics">${card("Accuracy", accuracy.toFixed(2) + "%")}${card("Max combo", fmt(maxCombo), " / " + fmt(total) + "×")}${card("Hit rate", ((100 * hits) / total).toFixed(2) + "%")}</div>

@@ -1,5 +1,5 @@
 import { createCarousel } from "./selector-motion.js";
-import { showMusic } from "./music.js";
+import "./music.js";
 import { installMixer } from "./mixer.js";
 import { installMenuSounds, menuSound, uiCue } from "./sounds.js";
 import { adjustedStats } from "./chart.js";
@@ -7,10 +7,16 @@ import "./controls.css";
 import {
   openBeatmap,
   previewMap,
-  difficulties,
+  beatmaps,
+  setBeatmap,
+  previewPaused,
+  currentBeatmap,
+  previewProgress,
+  seekPreview,
   musicOnly,
   musicLabel,
   togglePreview,
+  previewSpectrum,
 } from "./freedom.js";
 import "./motion.css";
 import { initAmbience } from "./ambience.js";
@@ -29,6 +35,9 @@ import {
   VolumeX,
   SkipBack,
   SkipForward,
+  Play,
+  Pause,
+  Menu,
   Maximize,
   Minimize,
   CirclePlay,
@@ -69,6 +78,9 @@ const icons = {
   VolumeX,
   SkipBack,
   SkipForward,
+  Play,
+  Pause,
+  Menu,
   Maximize,
   Minimize,
   CirclePlay,
@@ -181,12 +193,6 @@ function hidePanel() {
     panelSlide = null;
   }
   clearInterval(rankTimer);
-  if (
-    screen === "projects" &&
-    document.body.classList.contains("expanded-player")
-  )
-    showMusic(false);
-  document.body.classList.remove("expanded-player");
   aside.hidden = $("#shade").hidden = true;
   $("header [aria-expanded=true]")?.setAttribute("aria-expanded", "false");
   for (const el of document.querySelectorAll("main,#library,footer"))
@@ -348,7 +354,7 @@ function preferences() {
        subsection,
      ]) => `<div id="${groupId(group)}"><h3>${group}</h3>
  ${subsection ? `<h4>${subsection}</h4>` : ""}
- ${group === "General" ? '<button class="quick" data-page="player">Open YouTube playlist</button><button class="quick" data-page="about">View profile</button>' : ""}
+ ${group === "General" ? '<button class="quick" data-page="player">Now playing</button><button class="quick" data-page="about">View profile</button>' : ""}
  ${items.map(preferenceRow).join("")}
  ${
    group === "Input"
@@ -379,7 +385,7 @@ function preferences() {
        `<div class="row fixed-key">${name}<kbd>${key}</kbd></div>`,
    )
    .join("")}</div>
- <div id="gameplay"><h3>Gameplay</h3><h4>rui!</h4>
+ <div id="gameplay"><h3>Gameplay</h3><h4>rosu!</h4>
  ${Object.entries(bindingLabels).map(preferenceRow).join("")}
  <button class="quick" id="reset-keys">Reset all bindings in section</button>
  <div id="binding-status" role="status"></div>
@@ -442,11 +448,6 @@ function setupKeys() {
   };
 }
 
-$("#collapse-music").onclick = () => {
-  closePanel();
-  document.body.classList.add("music-hidden");
-  showMusic(false);
-};
 function panel(key) {
   if (!aside.hidden && aside.dataset.key === key) {
     if (panelSlide?.playbackRate < 0) {
@@ -460,12 +461,15 @@ function panel(key) {
   hidePanel();
   aside.dataset.key = key;
   aside.hidden = $("#shade").hidden = false;
-  if (
-    (key === "settings" || key === "about") &&
-    settings.motion &&
-    !reducedMotion.matches
-  ) {
-    const start = key === "settings" ? "-100% 0" : "0 -100%";
+  if (settings.motion && !reducedMotion.matches) {
+    // Settings and Notifications are side drawers that slide in from the edge
+    // they are docked to; every other panel drops down from beneath the top bar.
+    const start =
+      key === "settings"
+        ? "-100% 0"
+        : key === "alerts"
+          ? "100% 0"
+          : "0 calc(-100% - 12px)";
     const timing = { duration: 240, easing: "ease-out", fill: "both" };
     panelSlide = aside.animate(
       { translate: [start, "0 0"], opacity: [0, 1] },
@@ -565,14 +569,7 @@ function panel(key) {
     };
     render();
   }
-  if (key === "player") {
-    previewMap(false);
-    document.body.classList.add("expanded-player");
-    document.body.classList.remove("music-hidden");
-    $("footer").inert = false;
-    showMusic(true, true);
-    content.innerHTML = "<h2>吉 · YouTube</h2>";
-  }
+  if (key === "player") nowPlaying(content);
   drawIcons();
   aside.scrollTop = 0;
   $("#dismiss").focus({ preventScroll: true });
@@ -646,7 +643,8 @@ document.addEventListener("click", (e) => {
 const projects = Object.entries(projectData).map(([key, data]) => ({
   ...data, key, image: projectImages[key],
 }));
-const beatmapIndex = projects.length;
+// Playable beatmap sets follow the projects. setOf(i) is the set for row i.
+const setOf = (i) => projects[i]?.map;
 const legacyOrder = ["Wheel-legged biped", "ECG heart monitor", "12-key smart locker",
   "Microcontroller development board", "FREEDOM DiVE↓"];
 const favorites = new Set(
@@ -679,16 +677,18 @@ function activeMods() {
     .filter(Boolean)
     .join(" · ");
 }
-// Base star ratings calculated from set 1074758 with rosu-pp-js 4.0.1.
-const stars = [5.33, 6.5, 7.36, 7.97];
-projects.push({
-  key: "FREEDOM DiVE↓",
-  title: "FREEDOM DiVE↓",
-  category: "Rhythm game",
-  tag: "January 2021 · xi",
-  summary: "Play FrenZ396’s four difficulties or watch the chart in autoplay.",
-  facts: [["Artist", "xi"], ["Mapper", "FrenZ396"], ["BPM", "222.22"], ["Maps", "4"]],
-});
+for (const set of beatmaps)
+  projects.push({
+    key: set.key,
+    title: set.title,
+    category: "Rhythm game",
+    tag: set.released + " · " + set.artist,
+    summary: "Play " + set.creator + "’s " + set.difficulties.length +
+      " difficulties or watch the chart in autoplay.",
+    facts: [["Artist", set.artist], ["Mapper", set.creator], ["BPM", String(set.bpm)],
+      ["Maps", String(set.difficulties.length)]],
+    map: set,
+  });
 for (const name of new Set(projects.map((p) => p.category)))
   $("#group").add(new Option(name, name));
 function updateProject(animate = false) {
@@ -703,7 +703,8 @@ function updateProject(animate = false) {
   const { title: name, tag, category, facts } = projects[project];
   $("#title").textContent = empty ? "No matching projects" : name;
   $("#category").textContent = empty ? "PROJECT SELECT" : category;
-  $("#byline").textContent = empty ? "" : project === beatmapIndex ? "xi" : "Ruiqian Zhang";
+  const set = empty ? null : setOf(project);
+  $("#byline").textContent = empty ? "" : set ? set.artist : "Ruiqian Zhang";
   $("#stats").textContent = empty
     ? "Change the search or filters to continue."
     : tag.split(" · ")[1];
@@ -714,8 +715,12 @@ function updateProject(animate = false) {
           ([label, value]) => "<span>" + label + "<b>" + value + "</b></span>",
         )
         .join("");
-  const playable = !empty && project === beatmapIndex;
-  if (!empty) renderDetails(projects[project], playable ? difficulties[selectedMap] : null, mods.speed);
+  const playable = !!set;
+  if (playable) {
+    setBeatmap(set);
+    $("#library").style.setProperty("--freedom-cover", 'url("' + set.cover + '")');
+  }
+  if (!empty) renderDetails(projects[project], playable ? set.difficulties[selectedMap] : null, mods.speed);
   $("#mods").hidden = playable && musicOnly.matches;
   $("#watch-chart").hidden = !playable || musicOnly.matches;
   $("#preview-toggle").hidden = !playable || !musicOnly.matches;
@@ -723,19 +728,20 @@ function updateProject(animate = false) {
   $("#mods").title = playable
     ? "Beatmap mods and autoplay"
     : "Toggle favorites only";
-  previewMap(playable && screen === "projects");
+  // Project rows keep the current song; a beatmap switches to its preview.
+  if (playable && screen === "projects") previewMap(true);
   if (playable) {
-    const [label, , , ar, circles, sliders, od, hp, color] =
-      difficulties[selectedMap];
+    const [label, , count, ar, circles, sliders, od, hp, color, cs] =
+      set.difficulties[selectedMap];
     $("#library").style.setProperty("--map-color", color);
     $("#matches").textContent =
-      matches.length === 1 ? "4 difficulties" : $("#matches").textContent;
+      matches.length === 1 ? set.difficulties.length + " difficulties" : $("#matches").textContent;
     $("#stats").innerHTML =
       '<div class="map-name"><strong>★ ' +
-      stars[selectedMap].toFixed(2) +
+      set.stars[selectedMap].toFixed(2) +
       "</strong><b>" +
       label +
-      "</b> mapped by FrenZ396 " +
+      "</b> mapped by " + set.creator + " " +
       activeMods() +
       "</div>";
     $("#metrics").innerHTML = [
@@ -755,13 +761,13 @@ function updateProject(animate = false) {
           [
             circles,
             sliders,
-            2,
-            ...adjustedStats(4, ar, od, hp, mods).map((n) => +n.toFixed(1)),
+            count - circles - sliders,
+            ...adjustedStats(cs, ar, od, hp, mods).map((n) => +n.toFixed(1)),
           ][i] +
           "</b></span>",
       )
       .join("");
-    chartRows.forEach((row, i) =>
+    set.rows.forEach((row, i) =>
       row.setAttribute("aria-pressed", i === selectedMap),
     );
     refreshGrades();
@@ -783,7 +789,93 @@ function syncPreviewControl() {
   $("#preview-toggle").textContent = musicLabel();
   $("#music-disc").setAttribute("aria-label", musicLabel());
 }
-$("#freedom").addEventListener("previewchange", syncPreviewControl);
+$("#freedom").addEventListener("previewchange", () => {
+  syncPreviewControl();
+  if (playerOpen()) nowPlaying();
+});
+// The Music button opens a now-playing card: cover, title, transport controls
+// and progress, with the list of beatmap sets folded underneath.
+let listOpen = false,
+  listSlide = null,
+  progressTimer = 0;
+const playerOpen = () => !aside.hidden && aside.dataset.key === "player";
+function nowPlaying(content = $("#panel")) {
+  listSlide?.cancel();
+  listSlide = null;
+  const set = currentBeatmap();
+  const paused = musicLabel() === "Play music";
+  content.innerHTML = `<div class="np-card" style="--cover:url('${set.cover}')">
+ <div class="np-title"><b>${set.title}</b><span>${set.artist}</span></div>
+ <div class="np-controls">
+ <button id="np-shuffle" title="Random beatmap"><i data-lucide="shuffle"></i></button>
+ <span><button id="np-previous" title="Previous beatmap"><i data-lucide="skip-back"></i></button>
+ <button id="np-toggle" title="${paused ? "Play" : "Pause"}"><i data-lucide="${paused ? "play" : "pause"}"></i></button>
+ <button id="np-next" title="Next beatmap"><i data-lucide="skip-forward"></i></button></span>
+ <button id="np-list" title="Beatmap list" aria-expanded="${listOpen}"><i data-lucide="menu"></i></button>
+ </div>
+ <div class="np-progress" role="slider" aria-label="Song position" tabindex="0"><i></i></div></div>
+ <div class="np-songs" ${listOpen ? "" : "hidden"}>${beatmaps.map((s, i) => `<button data-play-set="${i}" aria-current="${s === set}">${s.title}<span>${s.artist}</span></button>`).join("")}</div>`;
+  drawIcons();
+  showProgress();
+  clearInterval(progressTimer);
+  progressTimer = setInterval(() => (playerOpen() ? showProgress() : clearInterval(progressTimer)), 250);
+}
+// The song list slides down from behind the card, and back up to close.
+function toggleList() {
+  const list = $(".np-songs");
+  listOpen = !listOpen;
+  $("#np-list").setAttribute("aria-expanded", listOpen);
+  if (!settings.motion || reducedMotion.matches) {
+    listSlide?.cancel();
+    listSlide = null;
+    list.hidden = !listOpen;
+    return;
+  }
+  if (listSlide) listSlide.reverse();
+  else {
+    list.hidden = false;
+    listSlide = list.animate(
+      { translate: ["0 calc(-100% - 8px)", "0 0"], opacity: [0, 1] },
+      { duration: 260, easing: "cubic-bezier(.2, .8, .3, 1)" },
+    );
+    if (!listOpen) listSlide.reverse();
+  }
+  listSlide.onfinish = () => {
+    if (!listOpen) list.hidden = true;
+    listSlide = null;
+  };
+}
+function showProgress() {
+  const bar = $(".np-progress i");
+  if (bar) bar.style.width = previewProgress() * 100 + "%";
+}
+function playSet(set) {
+  if (screen === "projects")
+    return selectProject(projects.findIndex((p) => p.map === set));
+  setBeatmap(set);
+  previewMap(true);
+  if (playerOpen()) nowPlaying();
+}
+function stepSet(step) {
+  const i = beatmaps.indexOf(currentBeatmap()) + step;
+  playSet(beatmaps[(i + beatmaps.length) % beatmaps.length]);
+}
+aside.addEventListener("click", (event) => {
+  const progress = event.target.closest(".np-progress");
+  if (progress) {
+    const box = progress.getBoundingClientRect();
+    return seekPreview((event.clientX - box.left) / box.width);
+  }
+  const button = event.target.closest("[data-play-set], [id^=np-]");
+  if (!button) return;
+  if (button.dataset.playSet) return playSet(beatmaps[+button.dataset.playSet]);
+  if (button.id === "np-toggle") togglePreview();
+  if (button.id === "np-previous") stepSet(-1);
+  if (button.id === "np-next") stepSet(1);
+  if (button.id === "np-shuffle")
+    stepSet(1 + Math.floor(Math.random() * (beatmaps.length - 1)));
+  if (button.id === "np-list") toggleList();
+});
 musicOnly.addEventListener("change", () => {
   if (screen === "projects") updateProject();
 });
@@ -812,22 +904,23 @@ function visibleProjects() {
   return ids;
 }
 
-function selectMap(index) {
-  if (index === selectedMap) return showProject();
-  selectedMap = index;
-  selectProject(beatmapIndex);
-  chartRows[index].focus({ preventScroll: true });
+function selectMap(set, index) {
+  if (set === setOf(project) && index === selectedMap) return showProject();
+  set.pick = index;
+  selectProject(projects.findIndex((p) => p.map === set));
+  set.rows[index].focus({ preventScroll: true });
 }
 $("#freedom").addEventListener("chartchange", (e) => {
-  if (project === beatmapIndex && screen === "projects") {
-    selectedMap = e.detail;
+  if (setOf(project) && screen === "projects") {
+    selectedMap = setOf(project).pick = e.detail;
     updateProject();
   }
 });
 function refreshGrades() {
-  chartRows.forEach((row, i) => {
+  const set = setOf(project);
+  set.rows.forEach((row, i) => {
     const badge = row.querySelector(".chart-grade");
-    const id = difficulties[i][1];
+    const id = set.difficulties[i][1];
     let grade;
     try {
       grade = JSON.parse(localStorage.getItem("rui.results." + id))?.[0]?.grade;
@@ -840,7 +933,8 @@ function refreshGrades() {
     row.classList.toggle("graded", !badge.hidden);
   });
 }
-const chartRows = difficulties.map(([label, , , , , , , , color], index) => {
+for (const set of beatmaps) set.rows = set.difficulties.map(([label, , , , , , , , color], index) => {
+  const { stars } = set;
   const row = document.createElement("button");
   row.style.setProperty("--accent", color);
   if (stars[index] >= 6.5) row.style.setProperty("--badge-ink", "#ffdf62");
@@ -851,12 +945,12 @@ const chartRows = difficulties.map(([label, , , , , , , , color], index) => {
   row.innerHTML =
     '<em class="chart-grade" hidden></em><span><b>' +
     label +
-    "</b> mapped by FrenZ396</span><small><strong>★ " +
+    "</b> mapped by " + set.creator + "</span><small><strong>★ " +
     stars[index].toFixed(2) +
     '</strong><span aria-hidden="true">' +
     strip +
     "</span></small>";
-  row.onclick = () => selectMap(index);
+  row.onclick = () => selectMap(set, index);
   return row;
 });
 const rows = projects.map(({ title, tag, image }, i) => {
@@ -872,17 +966,19 @@ const rows = projects.map(({ title, tag, image }, i) => {
     "</span><small>" +
     tag.split(" · ")[0] +
     "</small></span>";
-  if (i === beatmapIndex) {
+  const set = setOf(i);
+  if (set) {
     const charts = document.createElement("div");
     entry.className = "beatmap-entry";
-    button.querySelector(".row-art span").textContent = "xi";
+    entry.style.setProperty("--freedom-cover", 'url("' + set.cover + '")');
+    button.querySelector(".row-art span").textContent = set.artist;
     button.querySelector(".row-art small").innerHTML =
       '<strong>RANKED</strong><i class="mode-dot" aria-hidden="true"></i>' +
-      difficulties.map(([label, , , , , , , , color]) =>
+      set.difficulties.map(([label, , , , , , , , color]) =>
         '<i class="difficulty-dot" style="background:' + color + '" title="' + label + '"></i>'
       ).join("");
     charts.className = "chart-list";
-    charts.append(...chartRows);
+    charts.append(...set.rows);
     entry.append(button, charts);
     return entry;
   }
@@ -976,7 +1072,7 @@ function listProjects(ids, animate) {
   stopGlide();
   $("#mods").setAttribute(
     "aria-pressed",
-    project === beatmapIndex
+    setOf(project)
       ? !!activeMods()
       : $("#sort").value === "Favorites",
   );
@@ -991,14 +1087,15 @@ function listProjects(ids, animate) {
   });
   const content = ids.length ? stack : reset;
   if (list.firstElementChild !== content) list.replaceChildren(content);
-  carousel.update(visible, rows[project], project === beatmapIndex ? selectedMap : 0, animate);
+  carousel.update(visible, rows[project], setOf(project) ? selectedMap : 0, animate);
 }
 $("#group").onchange = $("#search").oninput = updateProject;
 $("#sort").onchange = updateProject;
 let priorSort = "Collection";
 $("#mods").onclick = () => {
-  if (project === beatmapIndex && visibleProjects().length) {
-    const [, , , ar, , , od, hp] = difficulties[selectedMap];
+  const set = setOf(project);
+  if (set && visibleProjects().length) {
+    const [, , , ar, , , od, hp, , cs] = set.difficulties[selectedMap];
     return import("./mods.js").then(({ openMods }) =>
       openMods(
         mods,
@@ -1006,7 +1103,7 @@ $("#mods").onclick = () => {
           mods = next;
           updateProject();
         },
-        { cs: 4, ar, od, hp, stars: stars[selectedMap], bpm: 222.22 },
+        { cs, ar, od, hp, stars: set.stars[selectedMap], bpm: set.bpm },
         settings.motion,
       ),
     );
@@ -1022,17 +1119,19 @@ $("#mods").onclick = () => {
 $("#preview-toggle").onclick = togglePreview;
 $("#music-disc").onclick = showProject;
 $("#watch-chart").onclick = () => {
-  if (project !== beatmapIndex || musicOnly.matches) return;
+  const set = setOf(project);
+  if (!set || musicOnly.matches) return;
   uiCue("confirm");
-  openBeatmap(settings, selectedMap, { ...mods, watch: true }, stars[selectedMap]);
+  openBeatmap(settings, set, selectedMap, { ...mods, watch: true }, set.stars[selectedMap]);
 };
 function showProject() {
   if (!visibleProjects().includes(project)) return;
   uiCue("confirm");
-  if (project === beatmapIndex && musicOnly.matches)
+  const set = setOf(project);
+  if (set && musicOnly.matches)
     return togglePreview();
-  if (project === beatmapIndex)
-    return openBeatmap(settings, selectedMap, mods, stars[selectedMap]);
+  if (set)
+    return openBeatmap(settings, set, selectedMap, mods, set.stars[selectedMap]);
   const entry = projects[project];
   openProjectPanel({
     ...entry,
@@ -1055,10 +1154,12 @@ function selectProject(i, cue = i === project ? "difficulty" : "expand") {
   const focusCard = document.activeElement?.closest(".project-stack");
   uiCue(cue);
   project = i;
+  // Each set remembers its own selected difficulty.
+  selectedMap = setOf(i)?.pick ?? 0;
   updateProject(true);
   const row = rows[i];
   if (focusCard)
-    (i === beatmapIndex ? chartRows[selectedMap] : row.firstElementChild).focus({
+    (setOf(i) ? setOf(i).rows[selectedMap] : row.firstElementChild).focus({
       preventScroll: true,
     });
 }
@@ -1120,8 +1221,14 @@ function enterProjects() {
     if (Math.abs(distance) > list.clientHeight) continue;
     const fold = -(list.clientHeight * 0.39 + distance * 0.68);
     move(row, "translateY(" + fold + "px) scaleY(.44)");
-    if (row.getAttribute("aria-current") === "true")
-      move(row.lastElementChild, "translateY(-95%)");
+    // Fold each child row under its header. Transforming the chart list
+    // itself would make it the containing block of its absolutely positioned
+    // difficulties, pushing them a row too low until the animation ends.
+    if (row.getAttribute("aria-current") === "true") {
+      const group = row.lastElementChild;
+      for (const child of group.matches("button") ? [group] : group.children)
+        move(child, "translateY(-95%)");
+    }
   }
 }
 function slideBack(library) {
@@ -1149,12 +1256,21 @@ function slideBack(library) {
   };
 }
 const menuTips = [
-  "Choose Play or tap the rui! circle to explore my projects.",
+  "Choose Play or tap the rosu! circle to explore my projects.",
   "Select a project, then open the highlighted row beneath it for details.",
   "Tap the heart on a project to save it, then use Mods to see your favorites.",
   "Open Browse to find my résumé, blog, and contact details.",
 ];
 let tipIndex = 0;
+// The intro and main menu play the most recent beatmap set, circles! at first.
+// Browsers allow it to start only after the first click or key, which the
+// intro asks for.
+function playMenuMusic(gesture = false) {
+  // An attempt before any gesture is refused but leaves the preview active, so
+  // restart it within the first click or key.
+  if (gesture && previewPaused()) previewMap(false, true);
+  previewMap(true);
+}
 function screenTo(next) {
   if (next === "menu" && screen !== next)
     $("#menu-tip span").textContent = menuTips[tipIndex++ % menuTips.length];
@@ -1169,7 +1285,7 @@ function screenTo(next) {
   returnAnimations = [];
   const returning = screen === "projects" && next === "menu" && animate;
   screen = next;
-  if (next !== "projects") previewMap(false);
+  if (next !== "projects") playMenuMusic(startMusic);
   hidePanel();
   const intro = next === "intro",
     projects = next === "projects";
@@ -1183,15 +1299,10 @@ function screenTo(next) {
     );
   }
   $("header").inert = intro;
-  $("footer").inert = intro || projects;
   $("nav").inert = intro;
   $("main").inert = projects;
   const library = $("#library");
   library.hidden = !projects && !returning;
-  showMusic(
-    next === "menu" && !document.body.classList.contains("music-hidden"),
-    startMusic,
-  );
   if (returning) slideBack(library);
   $("#disc").setAttribute("aria-expanded", !intro);
   $("#disc").setAttribute(
@@ -1201,8 +1312,8 @@ function screenTo(next) {
   if (projects) {
     updateProject();
     if (leavingMenu && animate) enterProjects();
-    const target = project === beatmapIndex
-      ? (musicOnly.matches ? $("#preview-toggle") : chartRows[selectedMap])
+    const target = setOf(project)
+      ? (musicOnly.matches ? $("#preview-toggle") : setOf(project).rows[selectedMap])
       : rows[project]?.lastElementChild;
     (visibleProjects().length ? target : $("#search")).focus({
       preventScroll: true,
@@ -1211,6 +1322,28 @@ function screenTo(next) {
 }
 screenTo("intro");
 $("#disc").onclick = () => screenTo(screen === "intro" ? "menu" : "projects");
+// On the intro, the first click, tap or key anywhere opens the menu, exactly
+// like clicking the circle, without activating whatever lies beneath it. The
+// global pointerdown listener in sounds.js has already unlocked audio.
+const introOpen = () =>
+  screen === "intro" && aside.hidden && !modal.open &&
+  !document.querySelector("#freedom[open]");
+document.addEventListener("click", (e) => {
+  // Setup code clicks controls programmatically; only a person advances.
+  if (!e.isTrusted || !introOpen()) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (!e.target.closest?.("#disc")) uiCue("press");
+  screenTo("menu");
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (!e.isTrusted || !introOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
+    ["Shift", "Control", "Alt", "Meta", "Escape", "Tab"].includes(e.key)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  menuSound();
+  screenTo("menu");
+}, true);
 $("#home").onclick = () => screenTo(screen === "projects" ? "menu" : "intro");
 $("#back").onclick = () => screenTo("menu");
 document.onkeydown = (e) => {
@@ -1254,8 +1387,9 @@ document.onkeydown = (e) => {
     e.preventDefault();
     const ids = visibleProjects();
     const diff = selectedMap + (e.key === "ArrowDown" ? 1 : -1);
-    if (project === beatmapIndex && ids.length && difficulties[diff])
-      return selectMap(diff);
+    const set = setOf(project);
+    if (set && ids.length && set.difficulties[diff])
+      return selectMap(set, diff);
     const next = ids.indexOf(project) + (e.key === "ArrowDown" ? 1 : -1);
     if (ids[next] !== undefined) selectProject(ids[next]);
   }
@@ -1266,21 +1400,6 @@ document.onkeydown = (e) => {
     else panel("player");
   }
 };
-let mode = 0;
-["circle-dot", "circle-equal", "circle-dashed", "chart-no-axes-column"].forEach(
-  (name, i) => {
-    const b = document.createElement("button");
-    b.title = ["Pulse", "Waves", "Orbit", "Equalizer"][i] + " visualizer";
-    b.innerHTML = '<i data-lucide="' + name + '"></i>';
-    b.onclick = () => {
-      mode = i;
-      $("#modes .active")?.classList.remove("active");
-      b.classList.add("active");
-    };
-    $("#modes").append(b);
-    if (!i) b.click();
-  },
-);
 function clock() {
   $("time").textContent = new Date().toLocaleTimeString("en-US", {
     hour12: !settings.hour24,
@@ -1302,7 +1421,17 @@ const flakes = Array.from({ length: 110 }, () => [
   Math.random(),
   Math.random() * 2.5 + 0.6,
 ]);
-const bars = Array.from({ length: 180 }, () => Math.random());
+// 90 bars per half ring, mirrored. Each bar reads a log-spaced band of the
+// analyser, from the bass up to about 11 kHz, so the lows aren't crammed
+// into a few bars.
+// Each band starts at least one bin after the last, so no two bars repeat.
+const bands = [];
+for (let i = 0; i <= 90; i++)
+  bands.push(Math.max((bands[i - 1] ?? 0) + 1, Math.round(2.6 * 1.05 ** i)));
+const bars = 180,
+  peaks = new Float32Array(90),
+  sorted = new Float32Array(90);
+let ringDrawn = true;
 let last = -100;
 function frame(ms) {
   requestAnimationFrame(frame);
@@ -1329,36 +1458,63 @@ function frame(ms) {
     }
   const ring = screen === "projects" ? projectRing : menuRing;
   if (ring === projectRing && !ring.canvas.offsetWidth) return;
+  const spectrum = previewSpectrum();
+  // Nothing playing: leave the ring empty and let the circle pulse alone.
+  if (!spectrum) {
+    if (ringDrawn) {
+      menuRing.clearRect(0, 0, 900, 900);
+      projectRing.clearRect(0, 0, 900, 900);
+      ringDrawn = false;
+    }
+    return;
+  }
+  ringDrawn = true;
   ring.clearRect(0, 0, 900, 900);
   ring.save();
   ring.translate(450, 450);
   ring.fillStyle = screen === "intro" ? "#fff3e66e" : "#ffffff49";
-  const beat = Math.exp(-8 * ((t / 0.54) % 1));
-  const angle = (2 * Math.PI) / bars.length;
-  for (let i = 0; i < bars.length; i++) {
-    const a = angle * i;
-    let envelope;
-    switch (mode) {
-      case 1:
-        envelope = Math.sin(a * 6 + t * 2) ** 2;
-        break;
-      case 2:
-        envelope = Math.cos(a * 2 - t) ** 16;
-        break;
-      case 3:
-        envelope = Math.abs(Math.sin(a * 20 + t * 4));
-        break;
-      default:
-        envelope = Math.sin(a * 3 + t * 1.2 + Math.sin(a * 5)) ** 6;
+  const angle = (2 * Math.PI) / bars;
+  for (let band = 0; band < 90; band++) {
+    let peak = 0;
+    for (let b = bands[band]; b < bands[band + 1]; b++)
+      peak = Math.max(peak, spectrum[b]);
+    // Treble is quieter than bass, so lift the upper bands a little.
+    peaks[band] = peak * (1 + band / 150);
+  }
+  // Contrast against this frame: the quieter 45% of the bands vanishes
+  // and the rest stretch up to the loudest band, so peaks stand apart even
+  // when the whole song is loud. Overall loudness still scales the ring.
+  sorted.set(peaks);
+  sorted.sort();
+  const low = sorted[40],
+    high = sorted[89],
+    loudness = Math.min(1, high / 230),
+    curve = Math.log1p(5);
+  // Two layers spin slowly in opposite directions; they stop when motion is
+  // off, since t stays 0. The back layer is a quarter turn out of step, a
+  // half bar offset and fainter and shorter, so it reads as depth behind the
+  // front one rather than a copy of it. The front layer's log curve lifts
+  // quiet bands quickly and eases off near the top; the back layer's 2^n
+  // curve (shifted so 0 maps to 0 and 1 to 1) rises gently, then steepens
+  // toward the peaks.
+  const logCurve = (level) => Math.log1p(5 * level) / curve,
+    powerCurve = (level) => 2 ** level - 1;
+  for (const [spin, shift, scale, alpha, shape] of [
+    [-0.35, bars / 4, 0.75, 0.55, powerCurve],
+    [0.35, 0, 1, 1, logCurve],
+  ]) {
+    ring.save();
+    ring.globalAlpha = alpha;
+    ring.rotate(t * spin + (shift ? angle / 2 : 0));
+    for (let i = 0; i < bars; i++) {
+      const k = (i + shift) % bars;
+      const band = k < bars / 2 ? k : bars - 1 - k;
+      const level = Math.max(0, (peaks[band] - low) / (high - low + 1));
+      const value = shape(level) * loudness;
+      if (value > 0.02) ring.fillRect(-4.5, 305, 9, (6 + value * 90) * scale);
+      ring.rotate(angle);
     }
-    const signal = 0.55 + 0.45 * Math.sin(i * 1.3 + t * 8 + bars[i] * 7);
-    const height =
-      14 +
-      (18 + 74 * envelope + 22 * beat) *
-        (0.24 + 0.76 * bars[i]) *
-        (0.35 + 0.65 * signal);
-    ring.fillRect(-4.5, 305, 9, height);
-    ring.rotate(angle);
+    ring.restore();
   }
   ring.restore();
 }

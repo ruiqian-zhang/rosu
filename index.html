@@ -19,7 +19,6 @@
         <i data-lucide="settings"></i>
       </button>
       <button id="home" title="Home"><i data-lucide="house"></i></button>
-      <div id="modes"></div>
       <div class="space"></div>
       <div class="shortcuts">
         <button data-page="projects" title="Projects">
@@ -46,26 +45,22 @@
         </button>
       </div>
       <div id="audio-controls">
-        <button id="previous" title="Previous song">
-          <i data-lucide="skip-back"></i>
-        </button>
-        <button id="next" title="Next song">
-          <i data-lucide="skip-forward"></i>
-        </button>
         <button id="mute">
           <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
         </button>
-        <input
-          type="range"
-          id="volume"
-          min="0"
-          max="100"
-          aria-label="Master volume"
-        />
-        <output id="level" for="volume"></output>
+        <div id="volume-pop">
+          <input
+            type="range"
+            id="volume"
+            min="0"
+            max="100"
+            aria-label="Master volume"
+          />
+          <output id="level" for="volume"></output>
+        </div>
       </div>
 
-      <button data-page="player" title="Music">
+      <button data-page="player" title="Now playing">
         <i data-lucide="music"></i>
       </button>
       <button id="profile" data-page="about">
@@ -103,7 +98,7 @@
                   stroke-width="3.5"
                 />
                 <text x="23" y="28" text-anchor="middle" fill="currentColor">
-                  rui!
+                  rosu!
                 </text></svg
               >play</span
             ></button
@@ -138,8 +133,9 @@
               <path d="M126 0H360L243 -203Z" />
               <path d="M-8 0H204L98 -184Z" />
             </svg>
-            <b>rui!</b>
+            <b>rosu!</b>
           </span>
+          <span id="start-hint" aria-hidden="true">click anywhere to start</span>
         </button>
       </div>
       <div id="menu-tip" hidden>
@@ -147,23 +143,6 @@
         <span></span>
       </div>
     </main>
-    <footer>
-      <button id="collapse-music" title="Pause and hide player">
-        <i data-lucide="x"></i>
-      </button>
-      <div id="embed"><div id="video"></div></div>
-      <div id="status" role="status"></div>
-      <select id="queue" aria-label="Choose a song"></select>
-      <div id="links">
-        <a id="watch" target="_blank" rel="noopener">YouTube ↗</a
-        ><a
-          href="https://open.spotify.com/playlist/4c4ILGjbl0VcDt0KTm4Mh4"
-          target="_blank"
-          rel="noopener"
-          >Original on Spotify ↗</a
-        >
-      </div>
-    </footer>
     <div id="library" hidden>
       <div class="details" aria-live="polite">
         <div class="summary">
@@ -236,7 +215,7 @@
         </button>
         <button id="music-disc" aria-label="Open selected project">
           <canvas id="project-spectrum" width="900" height="900" aria-hidden="true"></canvas>
-          <span class="face"><b>rui!</b></span>
+          <span class="face"><b>rosu!</b></span>
         </button>
       </div>
     </div>
