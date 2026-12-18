@@ -507,7 +507,7 @@ export function openBeatmap(prefs, set, index, mods, stars) {
   setBeatmap(set);
   rating = stars;
   previewMap(false, true);
-  activeMods = mods;
+  activeMods = touchScreen.matches ? { ...mods, touch: true } : mods;
   speed = mods.speed;
   hidden = mods.hidden;
   auto = mods.watch;
@@ -577,13 +577,16 @@ export async function openRecord(prefs, set, index, stars, entry) {
   showResultsScreen();
   return true;
 }
+const touchScreen = matchMedia("(pointer: coarse) and (hover: none)");
 function resize() {
   const w = innerWidth,
     h = innerHeight,
     dpr = Math.min(devicePixelRatio, 2);
   canvas.width = w * dpr;
   canvas.height = h * dpr;
-  scale = Math.min(w / 600, h / 470);
+  // Touch screens leave a slimmer margin around the field so it, and its
+  // circles, come out bigger.
+  scale = touchScreen.matches ? Math.min(w / 540, h / 404) : Math.min(w / 600, h / 470);
   ox = (w - 512 * scale) / 2;
   oy = (h - 384 * scale) / 2;
 }
@@ -864,10 +867,13 @@ function move(event) {
   }
   if (drawing) ink.push({ ...pointer, time: songTime() });
 }
-function press(key) {
+function press(key, stamp) {
   if (held.has(key) || replay || auto) return;
   held.add(key);
-  const t = songTime();
+  // Time the press from when it happened, not when its handler ran: a busy
+  // phone can deliver a tap a frame or two late, enough to miss a burst.
+  const late = stamp ? Math.max(0, Math.min(100, performance.now() - stamp)) : 0;
+  const t = songTime() - late * audio.playbackRate;
   frames.push([t, pointer.x, pointer.y, null]);
   run.tap(t, pointer);
 }
@@ -884,7 +890,7 @@ canvas.onpointerdown = (e) => {
   move(e);
   if (e.pointerType !== "mouse") {
     e.preventDefault();
-    if (!settings.disableTouch) press("touch" + e.pointerId);
+    if (!settings.disableTouch) press("touch" + e.pointerId, e.timeStamp);
   }
 };
 canvas.onmousedown = (e) => {
@@ -896,7 +902,7 @@ canvas.onmousedown = (e) => {
   ) {
     e.preventDefault();
     move(e);
-    press("mouse" + e.button);
+    press("mouse" + e.button, e.timeStamp);
   }
 };
 window.addEventListener("mouseup", (e) => held.delete("mouse" + e.button));
@@ -912,7 +918,7 @@ game.addEventListener("keydown", (e) => {
     drawing = true;
   } else if ([settings.kb1, settings.kb2].includes(e.code)) {
     e.preventDefault();
-    if (!e.repeat) press(e.code);
+    if (!e.repeat) press(e.code, e.timeStamp);
   }
 });
 window.addEventListener("keyup", (e) => {

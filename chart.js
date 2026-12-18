@@ -146,7 +146,9 @@ export function parseChart(source, mods = {}) {
       : [],
     hp,
     noFail: !!mods.nf,
-    radius: 54.4 - 4.48 * cs,
+    // Fingers cover more than a cursor: plays on a touch screen get circles
+    // a quarter bigger, to see and to hit. Replays keep the flag in their mods.
+    radius: (54.4 - 4.48 * cs) * (mods.touch ? 1.25 : 1),
     approach: 1200 - (ar < 5 ? 120 : 150) * (ar - 5),
     windows: [80 - 6 * od, 140 - 8 * od, 200 - 10 * od],
   };
