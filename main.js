@@ -690,7 +690,7 @@ for (const set of beatmaps)
   projects.push({
     key: set.key,
     title: set.title,
-    category: "Rhythm game",
+    category: "Beatmap",
     tag: set.released + " · " + set.artist,
     summary: "Play " + set.creator + "’s " + set.difficulties.length +
       " difficulties or watch the chart in autoplay.",
@@ -899,7 +899,7 @@ function visibleProjects() {
     .filter(
       (i) =>
         (!$("#group").value || projects[i].category === $("#group").value) &&
-        [projects[i].key, projects[i].category, projects[i].title, projects[i].tag, projects[i].summary, ...(projects[i].tools ?? []), ...projects[i].facts.flat()]
+        [projects[i].key, projects[i].category, projects[i].field ?? "", projects[i].title, projects[i].tag, projects[i].summary, ...(projects[i].tools ?? []), ...projects[i].facts.flat()]
           .join(" ")
           .toLowerCase()
           .includes(query) &&
@@ -965,6 +965,20 @@ for (const set of beatmaps) set.rows = set.difficulties.map(([label, , , , , , ,
   row.onclick = () => selectMap(set, index);
   return row;
 });
+// A row's artwork fades in once its image has decoded, instead of popping
+// in (style.css .row-art.loaded). Each URL is decoded once and the result
+// shared; rows are built once and only reordered, so none fades twice.
+const decoded = new Map();
+function showWhenLoaded(art, url) {
+  if (!url) return art.classList.add("loaded");
+  if (!decoded.has(url)) {
+    const image = new Image();
+    image.src = url;
+    // A broken image still shows the row's tint rather than staying bare.
+    decoded.set(url, image.decode().catch(() => {}));
+  }
+  decoded.get(url).then(() => art.classList.add("loaded"));
+}
 const rows = projects.map(({ title, tag, image }, i) => {
   const button = document.createElement("button");
   button.dataset.project = i;
@@ -974,18 +988,20 @@ const rows = projects.map(({ title, tag, image }, i) => {
     '<span class="tab">›</span><span class="row-art"><b>' +
     title +
     "</b><span>" +
-    projects[i].category +
+    // A project's discipline reads better here than its shared category.
+    (projects[i].field ?? projects[i].category) +
     "</span><small>" +
     tag.split(" · ")[0] +
     "</small></span>";
   const set = setOf(i);
+  showWhenLoaded(button.querySelector(".row-art"), set ? set.cover : image);
   if (set) {
     const charts = document.createElement("div");
     entry.className = "beatmap-entry";
     entry.style.setProperty("--freedom-cover", 'url("' + set.cover + '")');
     button.querySelector(".row-art span").textContent = set.artist;
     button.querySelector(".row-art small").innerHTML =
-      '<strong>RANKED</strong><i class="mode-dot" aria-hidden="true"></i>' +
+      '<strong>BEATMAP</strong><i class="mode-dot" aria-hidden="true"></i>' +
       set.difficulties.map(([label, , , , , , , , color]) =>
         '<i class="difficulty-dot" style="background:' + color + '" title="' + label + '"></i>'
       ).join("");
@@ -1159,6 +1175,8 @@ $("#mods").onclick = () => {
         },
         { cs, ar, od, hp, stars: set.stars[selectedMap], bpm: set.bpm },
         settings.motion,
+        // The panel keeps this bar in view; its Back and Mods close it.
+        $(".actions"),
       ),
     );
   }
@@ -1356,10 +1374,10 @@ let tipIndex = 0;
 // Browsers allow it to start only after the first click or key, which the
 // intro asks for.
 function playMenuMusic(gesture = false) {
-  // An attempt before any gesture is refused but leaves the preview active, so
-  // restart it within the first click or key.
+  // The music starts with the intro's click or key (freedom.js doesn't ask
+  // before one) and fades in slowly from silence. If it was paused, restart it.
   if (gesture && previewPaused()) previewMap(false, true);
-  previewMap(true);
+  previewMap(true, false, gesture ? 1400 : 200);
 }
 function screenTo(next) {
   if (next !== "projects") setSheet(false);

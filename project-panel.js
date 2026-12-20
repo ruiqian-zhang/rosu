@@ -33,6 +33,7 @@ function projectIcon(title) {
 export function openProjectPanel({
   title,
   category,
+  field,
   tag,
   url,
   summary,
@@ -139,7 +140,7 @@ export function openProjectPanel({
     name,
     "div",
     "pp-category",
-    [category, tag?.split(" · ")[0]].filter(Boolean).join(" · "),
+    [field ?? category, tag?.split(" · ")[0]].filter(Boolean).join(" · "),
   );
 
   const overview = add(panel, "div", "pp-overview");

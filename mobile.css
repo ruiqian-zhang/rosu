@@ -4,6 +4,14 @@
   display: none;
 }
 
+/* Upright phones keep the theme straight: every slanted panel, tab and
+   button skews by --slant, and --upright follows it back to zero. */
+@media (orientation: portrait) and (max-width: 760px) {
+  :root {
+    --slant: 0deg;
+  }
+}
+
 /* ---------- Landscape phones: song select ----------
    No top bar or bottom bar. The top bar's buttons float as a row of skewed
    pills over the list, with the search under them. Details and ranking fill
@@ -40,16 +48,17 @@
   header svg {
     width: 19px;
   }
+  /* With Fullscreen gone, the name pill takes a little of its room. */
   header #profile {
     max-width: none;
     flex: 0 0 auto;
     margin: 0;
-    padding: 0 10px 0 12px;
-    gap: 7px;
-    font: 600 13px Fredoka;
+    padding: 0 12px 0 14px;
+    gap: 8px;
+    font: 600 14px Fredoka;
   }
   header #profile .avatar {
-    width: 26px;
+    width: 28px;
   }
   /* No bar under the toolbar hints: the page reaches the top edge. */
   .selecting::after {
@@ -590,8 +599,7 @@
   header .space {
     display: none;
   }
-  header #home,
-  header #full {
+  header #home {
     display: flex;
   }
   header > button,
@@ -605,15 +613,16 @@
   header svg {
     width: 24px;
   }
+  /* With Fullscreen gone, the name pill takes a little of its room. */
   header #profile {
     flex: 0 0 auto;
     margin: 0;
-    padding: 0 8px;
-    gap: 7px;
-    font: 600 14px Fredoka;
+    padding: 0 12px;
+    gap: 9px;
+    font: 600 15px Fredoka;
   }
   header #profile .avatar {
-    width: 34px;
+    width: 36px;
   }
   /* The bottom bar's buttons fill the room left of the rosu! circle. */
   .actions button:not(#music-disc),
@@ -676,6 +685,11 @@
   header button::before {
     inset: 0;
     transform: skewX(var(--slant));
+  }
+  /* No Fullscreen button on phones, which already fill the screen (or run
+     from the Home Screen); the other pills share its room. */
+  header #full {
+    display: none;
   }
 }
 @media (orientation: portrait) and (max-width: 760px) {
@@ -1270,13 +1284,13 @@
    list's curve reveals more or less of them instead of rescaling them on
    every scroll frame, which phones show as flicker. */
 @media (orientation: landscape) and (max-height: 560px) {
-  .row-art {
+  .row-art::after {
     background-size: auto, 53vw auto;
     background-position: 0 0, right center;
   }
 }
 @media (orientation: portrait) and (max-width: 760px) {
-  .row-art {
+  .row-art::after {
     background-size: auto, 100vw auto;
     background-position: 0 0, right center;
   }

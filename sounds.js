@@ -164,7 +164,7 @@ export function installMenuSounds() {
         uiCue("back");
       else if (
         control.matches(
-          '#dismiss, #shade, #close, .pp-top button, .mod-heading button, [data-page][aria-expanded="true"]',
+          '#dismiss, #shade, #close, .pp-top button, .mod-heading button, #mods[aria-expanded="true"], [data-page][aria-expanded="true"]',
         )
       )
         uiCue("close");

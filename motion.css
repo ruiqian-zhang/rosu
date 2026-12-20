@@ -240,3 +240,246 @@ body.motion-off main nav {
     animation: none;
   }
 }
+
+/* ---------- Load animations ----------
+   Screens and their parts settle in as they appear. Every rule keys off the
+   moment an element starts rendering (its screen class flips, [hidden] or
+   [open] changes, or it is newly inserted), so re-renders that keep the same
+   elements, scrolling and selection changes never replay them. Fill mode is
+   "backwards" only: nothing keeps a transform (or a stacking context) once
+   the entrance ends. Movement uses the individual translate/scale properties
+   where an element already owns transform (tiles, skewed buttons), and
+   transform where it owns translate (#menu-tip). Selector rows, the details
+   panel and the bottom bar are left to enterProjects() in main.js, and the
+   Mods panel to mods.js. Off with body.motion-off (style.css kills all
+   animations there) and with prefers-reduced-motion. */
+:root {
+  --load-ease: cubic-bezier(0.22, 0.78, 0.21, 1);
+  --load-back: cubic-bezier(0.16, 0.85, 0.35, 1.25);
+}
+/* Stagger index for the lists below: --i counts siblings, capped at 9. */
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > * {
+  --i: 0;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(2) {
+  --i: 1;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(3) {
+  --i: 2;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(4) {
+  --i: 3;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(5) {
+  --i: 4;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(6) {
+  --i: 5;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(7) {
+  --i: 6;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(8) {
+  --i: 7;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(9) {
+  --i: 8;
+}
+:is(header, main nav, #panel, #panel .categories, #panel .preferences,
+  body > dialog:not([id]) section, #results .report, #results .result-actions,
+  #project-panel .pp-overview, #project-panel article) > :nth-child(n + 10) {
+  --i: 9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* First page load: the intro circle swells in out of the black. The tip
+     text stays empty until the menu has opened once (screenTo fills it), so
+     this never replays when Exit returns to the intro, and hovering the
+     circle cannot restart it (nothing here is on #disc's own animation). */
+  body:not(.motion-off).collapsed:has(#menu-tip span:empty) .menu-row {
+    transform-origin: 50% 50%;
+    animation: load-intro 720ms cubic-bezier(0.16, 0.85, 0.35, 1.12) 80ms
+      backwards;
+  }
+
+  /* Main menu: the top bar's buttons drop in left to right behind the bar's
+     own slide, the tile labels rise after the bar of tiles unfolds, then the
+     tip card. Replays only when the menu is entered (from the intro, or back
+     from the selector, where main returns from display: none). */
+  body:not(.motion-off):not(.collapsed) header > * {
+    --load-from: 0 -12px;
+    animation: load-move 340ms var(--load-ease) backwards;
+    animation-delay: calc(110ms + var(--i) * 22ms);
+  }
+  body:not(.motion-off):not(.collapsed) main nav .tile > span {
+    --load-from: 0 16px;
+    animation: load-move 380ms var(--load-back) backwards;
+    animation-delay: calc(190ms + var(--i) * 38ms);
+  }
+  body:not(.motion-off):not(.collapsed) #menu-tip {
+    animation: load-tip 420ms var(--load-ease) 330ms backwards;
+  }
+
+  /* Side panels (they slide in from script): their contents follow in a
+     short cascade. The Now playing card re-renders on every play/pause, so
+     it only gets the panel's own slide. */
+  body:not(.motion-off)
+    aside:not([data-key="settings"], [data-key="player"])
+    #panel
+    > * {
+    --load-from: 0 14px;
+    animation: load-move 320ms var(--load-ease) backwards;
+    animation-delay: calc(70ms + var(--i) * 32ms);
+  }
+  body:not(.motion-off) aside[data-key="settings"] .categories > * {
+    --load-from: -16px 0;
+    animation: load-move 300ms var(--load-ease) backwards;
+    animation-delay: calc(60ms + var(--i) * 24ms);
+  }
+  /* Also covers Configure… (#keys) and its Global/Gameplay views, which are
+     shown with [hidden]. Search results that reappear rise back in. */
+  body:not(.motion-off) aside[data-key="settings"] .preferences > * {
+    --load-from: 0 14px;
+    animation: load-move 320ms var(--load-ease) backwards;
+    animation-delay: calc(90ms + min(var(--i), 6) * 28ms);
+  }
+
+  /* Browse / Blog / Résumé / Contact pages. */
+  body:not(.motion-off) > dialog:not([id])[open] {
+    animation: load-dialog 320ms var(--load-back) backwards;
+  }
+  body:not(.motion-off) > dialog:not([id])[open]::backdrop {
+    animation: load-fade 260ms ease-out backwards;
+  }
+  body:not(.motion-off) > dialog:not([id])[open] section > * {
+    --load-from: 0 12px;
+    animation: load-move 320ms var(--load-ease) backwards;
+    animation-delay: calc(110ms + min(var(--i), 7) * 30ms);
+  }
+
+  /* Project sheet: once it has mostly slid up (pp-reveal, 370ms), the icon
+     pops and the text below follows. */
+  body:not(.motion-off) #project-panel:not(.pp-static)[open] .pp-avatar {
+    animation: load-avatar 480ms var(--load-back) 170ms backwards;
+  }
+  body:not(.motion-off)
+    #project-panel:not(.pp-static)[open]
+    .pp-identity
+    > :not(.pp-avatar) {
+    --load-from: 22px 0;
+    animation: load-move 380ms var(--load-ease) 220ms backwards;
+  }
+  body:not(.motion-off)
+    #project-panel:not(.pp-static)[open]
+    :is(.pp-overview, article)
+    > * {
+    --load-from: 0 14px;
+    animation: load-move 360ms var(--load-ease) backwards;
+    animation-delay: calc(250ms + min(var(--i), 7) * 30ms);
+  }
+
+  /* Results: the score cards slide in one after another, the grade swells,
+     and the action bar rises with its buttons. */
+  body:not(.motion-off) #results .report > * {
+    --load-from: -4vw 0;
+    animation: load-move 400ms var(--load-ease) backwards;
+    animation-delay: calc(70ms + var(--i) * 45ms);
+  }
+  body:not(.motion-off) #results .grade-panel {
+    --load-from: 4vw 0;
+    animation: load-move 440ms var(--load-ease) 90ms backwards;
+  }
+  body:not(.motion-off) #results .grade-panel > svg {
+    animation: load-grade 560ms var(--load-back) 140ms backwards;
+  }
+  body:not(.motion-off) #results .extra:not([hidden]) {
+    --load-from: 0 14px;
+    animation: load-move 280ms var(--load-ease) backwards;
+  }
+  body:not(.motion-off) #results .result-actions {
+    animation: load-bar 380ms var(--load-ease) 120ms backwards;
+  }
+  body:not(.motion-off) #results .result-actions > * {
+    --load-from: 0 18px;
+    animation: load-move 360ms var(--load-back) backwards;
+    animation-delay: calc(200ms + var(--i) * 30ms);
+  }
+
+  /* Phones: Sort and Group drop in under the search when the filter button
+     opens them. */
+  @media (orientation: portrait) and (max-width: 760px),
+    (orientation: landscape) and (max-height: 560px) {
+    body:not(.motion-off) .filters.open label {
+      --load-from: 0 -8px;
+      animation: load-move 240ms var(--load-ease) backwards;
+    }
+    body:not(.motion-off) .filters.open label + label {
+      animation-delay: 40ms;
+    }
+  }
+}
+@keyframes load-move {
+  from {
+    opacity: 0;
+    translate: var(--load-from, 0 12px);
+  }
+}
+@keyframes load-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes load-intro {
+  from {
+    opacity: 0;
+    scale: 0.82;
+  }
+}
+@keyframes load-tip {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes load-dialog {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 18px;
+  }
+}
+@keyframes load-avatar {
+  from {
+    opacity: 0;
+    scale: 0.6;
+    rotate: -10deg;
+  }
+}
+@keyframes load-grade {
+  from {
+    opacity: 0;
+    scale: 0.84;
+  }
+}
+@keyframes load-bar {
+  from {
+    translate: 0 100%;
+  }
+}

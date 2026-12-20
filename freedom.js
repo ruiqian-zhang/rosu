@@ -478,22 +478,43 @@ export function previewSpectrum() {
   previewAnalyser.getByteFrequencyData(previewBins);
   return previewBins;
 }
+// iOS ignores media element volume (it always reads back 1) but honours
+// muted, so until the preview is routed through Web Audio a fade there can
+// only start silent.
+const fixedVolume = (() => {
+  const probe = new Audio();
+  probe.volume = 0.5;
+  return probe.volume === 1;
+})();
+let fadingIn = false;
 function previewVolume() {
   const value = level(1) * previewLevel;
-  if (previewGain) previewGain.gain.value = value;
-  else preview.volume = value;
+  if (previewGain) {
+    previewGain.gain.value = value;
+    preview.muted = false;
+  } else {
+    preview.volume = value;
+    if (fixedVolume) preview.muted = fadingIn || !value;
+  }
 }
 volume.addEventListener("input", previewVolume);
 
+// Short fades are linear. Longer fade-ins rise evenly in loudness and settle
+// gently: loudness follows a quarter sine, and loudness grows roughly with
+// amplitude^0.6, so the gain starts slowly and lands without a step.
+const loudnessCurve = (t) => Math.sin((t * Math.PI) / 2) ** (1 / 0.6);
 function fadePreview(target, duration) {
   clearInterval(fadeTimer);
   const start = performance.now();
   const from = previewLevel;
+  const curve = duration > 400 && target > from ? loudnessCurve : (t) => t;
+  fadingIn = curve === loudnessCurve;
   function step() {
     const t = duration && from !== target
       ? Math.min(1, (performance.now() - start) / duration)
       : 1;
-    previewLevel = from + (target - from) * t;
+    if (t === 1) fadingIn = false;
+    previewLevel = from + (target - from) * curve(t);
     previewVolume();
     if (t === 1) {
       clearInterval(fadeTimer);
@@ -510,6 +531,15 @@ function fadePreview(target, duration) {
 let previewContext;
 function connectPreview(context) {
   if (previewGain) return true;
+  if (context && context !== previewContext) {
+    previewContext = context;
+    // The gesture that starts the music also resumes the context, which
+    // only reports running a moment later. Route the preview then, so the
+    // volume and the spectrum apply from the start of the fade.
+    context.addEventListener("statechange", () => {
+      if (!preview.paused && connectPreview(context)) previewVolume();
+    });
+  }
   if (context?.state !== "running") return false;
   previewGain = context.createGain();
   previewAnalyser = context.createAnalyser();
@@ -523,22 +553,33 @@ function connectPreview(context) {
   previewVolume();
   return true;
 }
-async function playPreview(delay) {
+async function playPreview(delay, fade = 200) {
   const request = ++previewRequest;
   clearInterval(fadeTimer);
-  connectPreview((previewContext = unlockSounds()));
+  fadingIn = fade > 400 && preview.paused;
+  connectPreview(unlockSounds());
   previewVolume();
   try {
     // Keep play() in the original gesture. Only the audible fade waits for
     // selection to settle, so moving past the map doesn't produce a blip.
     await Promise.all([preview.play(), new Promise(resolve => setTimeout(resolve, delay))]);
-    if (request === previewRequest && !preview.paused) fadePreview(1, 200);
+    if (request === previewRequest && !preview.paused) fadePreview(1, fade);
   } catch (error) {
-    if (request === previewRequest && error.name !== "AbortError") previewActive = false;
+    if (request === previewRequest && error.name !== "AbortError") {
+      previewActive = false;
+      fadingIn = false;
+    }
   }
 }
 
-export function previewMap(selected, immediate = false) {
+// fade: how long the music takes to come in, in ms. The menu music starts on
+// the intro's click or key, so it fades in slowly from silence instead of
+// starting abruptly; selector previews and the play button come in quickly.
+export function previewMap(selected, immediate = false, fade = 200) {
+  // Browsers refuse audible playback until the first click, tap or key.
+  // Don't ask before then (where the browser can tell us): the music starts
+  // with the intro's click, the same on every load and in every browser.
+  if (selected && navigator.userActivation?.hasBeenActive === false) return;
   if (selected === previewActive && !immediate) return;
   if (!selected) {
     previewActive = false;
@@ -555,7 +596,7 @@ export function previewMap(selected, immediate = false) {
     preview.dataset.set = map.key;
   }
   if (preview.paused) preview.currentTime = map.preview;
-  playPreview(preview.paused ? 150 : 0);
+  playPreview(preview.paused && fade <= 200 ? 150 : 0, fade);
 }
 // Switch the set used by the preview and the player. A playing preview of
 // another set stops so the next previewMap(true) starts the new song.

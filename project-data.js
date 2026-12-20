@@ -3,7 +3,8 @@ export const projectData = {
   "Wheel-legged biped": {
     title: "TOBY: Wheeled Bipedal Robot",
     url: "https://ruiqian.dev/projects/toby/",
-    category: "Robotics",
+    category: "Project",
+    field: "Robotics",
     tag: "October 2026 · ESP32 / SimpleFOC",
     summary:
       "At Cal Hacks 13.0, our team of four built TOBY, a robot with a wheel on each articulated leg. I handled power distribution, motor control and the sensors that measure wheel motion and body tilt.",
@@ -28,7 +29,8 @@ export const projectData = {
   "ECG heart monitor": {
     title: "Analog Electrocardiogram (ECG) System",
     url: "https://ruiqian.dev/projects/analog-ecg/",
-    category: "Analog circuits",
+    category: "Project",
+    field: "Analog circuits",
     tag: "December 2026 · Analog circuits",
     summary:
       "Vicky Ji and I built a single-lead ECG for Virginia Tech’s ECE 3074 lab. Our four-stage circuit amplified the millivolt signal at the skin enough to capture a recognizable heartbeat on the bench.",
@@ -53,7 +55,8 @@ export const projectData = {
   "12-key smart locker": {
     title: "Personal Smart Locker",
     url: "https://ruiqian.dev/projects/locker/",
-    category: "Embedded systems",
+    category: "Project",
+    field: "Embedded systems",
     tag: "February 2026 · Embedded C",
     summary:
       "Keshav Desai and I built a battery-powered locker for ECE 2804. The controller reads a 12-key pad, checks a six-digit code and waits for the servo to finish moving before it signals a successful unlock.",
@@ -88,7 +91,8 @@ export const projectData = {
   "Microcontroller development board": {
     title: "Microcontroller Development Board",
     url: "https://ruiqian.dev/projects/dev-board/",
-    category: "PCB design",
+    category: "Project",
+    field: "PCB design",
     tag: "March 2025 · EasyEDA",
     summary:
       "I designed my first printed circuit board as a training project with RoboGrinder at Virginia Tech. I built it around an STC89C52RC microcontroller and soldered every component by hand.",
@@ -113,7 +117,8 @@ export const projectData = {
   "Series–Series Wireless Power Transfer": {
     title: "Series–Series Wireless Power Transfer",
     url: "https://ruiqian.dev/projects/wireless-power/",
-    category: "Power electronics",
+    category: "Project",
+    field: "Power electronics",
     tag: "September 2026 · LTspice / Ansys",
     summary:
       "At Virginia Tech’s Center for Power Electronics Systems, I’m studying how to supply power wirelessly to gate drivers and sensors inside high-voltage converters. Dr. Liyan Zhu mentors this work.",
@@ -138,7 +143,8 @@ export const projectData = {
   "Project Stargazer": {
     title: "Project Stargazer",
     url: "https://ruiqian.dev/projects/stargazer/",
-    category: "Web development",
+    category: "Project",
+    field: "Web development",
     tag: "April 2026 · React / Vite",
     summary:
       "I built a dashboard to follow Artemis II without juggling browser tabs. It brings together live broadcasts, a mission clock, crew profiles and the weather at Kennedy Space Center.",
@@ -163,7 +169,8 @@ export const projectData = {
   "MePad V1": {
     title: "MePad V1",
     url: "https://ruiqian.dev/projects/mepad/",
-    category: "Embedded systems",
+    category: "Project",
+    field: "Embedded systems",
     tag: "January 2026 · EasyEDA / Fusion 360",
     summary:
       "I designed a compact programmable USB keypad with nine keys and two rotary controls. I wanted one knob for audio and another for scrolling through a webpage or scrubbing a Premiere Pro timeline.",
@@ -193,7 +200,8 @@ export const projectData = {
   "Robot Camera Hub": {
     title: "Robot Camera Hub",
     url: "https://ruiqian.dev/projects/camera-hub/",
-    category: "PCB design",
+    category: "Project",
+    field: "PCB design",
     tag: "March 2025 · USB 2.0 / EasyEDA",
     summary:
       "I designed a four-port USB hub for RoboGrinder’s autonomous robot at Virginia Tech. The cameras share a single connection to the robot, and the board regulates their power.",

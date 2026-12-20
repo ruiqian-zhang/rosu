@@ -1729,7 +1729,7 @@ aside[data-key="settings"] .quick {
   background: #272e32;
 }
 .row-art {
-  transition: margin-left 220ms, box-shadow 220ms, padding-left 220ms;
+  transition: margin-left 220ms, box-shadow 220ms, padding-left 220ms, text-shadow 120ms;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1737,6 +1737,10 @@ aside[data-key="settings"] .quick {
   height: calc(var(--pitch) - 5px);
   border-radius: 12px 0 0 12px;
   padding-left: 18px;
+}
+/* The row's tint and cover image live on their own layer under the text,
+   so fast scrolling can fade them out (see the racing rules below). */
+.row-art::after {
   background:
     linear-gradient(100deg, #101017ed 12%, #201825be 65%, #16132250),
     var(--project-image, none) center / cover;
@@ -1932,7 +1936,7 @@ aside[data-key="settings"] .quick {
     gap: 4px;
   }
 }
-.beatmap-entry .row-art {
+.beatmap-entry .row-art::after {
   background:
     linear-gradient(105deg, #0c152eef 12%, #16366496 65%, #329bc633),
     var(
@@ -1940,6 +1944,52 @@ aside[data-key="settings"] .quick {
         radial-gradient(circle at 75% 120%, #9beaff, #365eae 40%, #16244a)
       )
       center / cover;
+}
+/* The row's artwork layer is hidden until its image has decoded (main.js
+   adds .loaded) and then fades in, and hides again while the list is
+   racing: scrolling too fast to read (selector-motion.js). Once faded the
+   layer is visibility: hidden, so the image isn't painted at all. Under the
+   layer, always, the row has a mostly opaque panel in its own tint, so the
+   image fades over it and away from it without the row ever turning see-
+   through, and a hidden image still leaves a readable row with a little of
+   the page showing through; no blur, which would cost more than the image. The text, the selected row's edge and the
+   difficulty dots stay, with a shadow for any wallpaper. The row is
+   positioned and isolated to hold the layer; the tab is lifted above it. */
+.row-art {
+  position: relative;
+  isolation: isolate;
+  background-color: rgb(23 19 31 / 0.7);
+}
+.beatmap-entry .row-art {
+  background-color: rgb(12 26 52 / 0.7);
+}
+.row-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  transition: opacity 280ms ease-out;
+}
+:is(.racing .row-art, .row-art:not(.loaded)) {
+  text-shadow: 0 1px 3px #000d;
+}
+:is(.racing .row-art, .row-art:not(.loaded))::after {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms ease-out,
+    visibility 0s 120ms;
+}
+body.motion-off .row-art::after,
+body.motion-off :is(.racing .row-art, .row-art:not(.loaded))::after {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-art::after,
+  :is(.racing .row-art, .row-art:not(.loaded))::after {
+    transition: none;
+  }
 }
 .row-art b {
   white-space: nowrap;
@@ -1975,6 +2025,7 @@ aside[data-key="settings"] .quick {
   border-radius: 11px 0 0 11px;
   font-size: 28px;
   transition: width 0.22s;
+  z-index: 1;
 }
 [aria-current="true"] .tab {
   width: var(--tab-size);

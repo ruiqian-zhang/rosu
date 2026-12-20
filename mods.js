@@ -1,5 +1,6 @@
 import "./mods.css";
 import { adjustedStats } from "./chart.js";
+import { uiCue } from "./sounds.js";
 import {
   createElement,
   ShieldCheck,
@@ -59,8 +60,19 @@ const groups = [
   ],
 ];
 const rates = { ht: 0.75, dc: 0.75, dt: 1.5, nc: 1.5 };
+// Phones lay the bottom bar out around the list (Mods sits by the search),
+// so there the panel covers the bar and brings its own Back and Reset.
+const phone = matchMedia(
+  "(orientation: portrait) and (max-width: 760px), (orientation: landscape) and (max-height: 560px)",
+);
+// The bar buttons that make way while the panel is open: Random and Options
+// give their place to Reset, Autoplay and the disc theirs to the readouts.
+const makingWay = '#random, [data-page="settings"], #watch-chart, #music-disc';
+const snappy = "cubic-bezier(0.22, 0.78, 0.21, 1)";
 
-export function openMods(initial, callback, metadata = {}, motion = true) {
+// `bar` is the page's bottom bar (.actions). Its #back and #mods close the
+// panel, and Reset and the stats join it, so the panel draws no copies.
+export function openMods(initial, callback, metadata = {}, motion = true, bar) {
   if (document.querySelector("#mod-picker, #freedom[open]")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "mod-picker";
@@ -70,17 +82,22 @@ export function openMods(initial, callback, metadata = {}, motion = true) {
     <div class="mod-groups"></div>
     <div class="mod-actions">
       <button data-action="back"><span>Back</span></button>
-      <button data-action="reset"><span>Reset mods</span></button>
+      <button data-action="reset" class="mod-reset"><span>Reset mods</span></button>
       <div class="mod-stats"></div>
-      <output aria-live="polite"></output>
+      <output class="mod-speed" aria-live="polite"><span></span></output>
     </div>`;
   const find = (selector) => dialog.querySelector(selector);
   const list = find(".mod-groups");
+  const footer = find(".mod-actions");
+  const reset = find(".mod-reset");
+  const stats = find(".mod-stats");
   const output = find("output");
+  const tab = bar.querySelector("#mods");
+  const tabTitle = tab.title;
   const state = { ...defaults, ...initial };
   const buttons = new Map();
   find('[data-action="back"] span').prepend(createElement(ChevronLeft));
-  find('[data-action="reset"] span').prepend(createElement(RotateCcw));
+  reset.firstChild.prepend(createElement(RotateCcw));
 
   function selected(key) {
     if (rates[key])
@@ -93,9 +110,13 @@ export function openMods(initial, callback, metadata = {}, motion = true) {
   function refresh() {
     for (const [key, button] of buttons)
       button.setAttribute("aria-pressed", selected(key));
-    output.textContent =
+    // The bar's Mods tab lights up live, as it does once mods are applied.
+    tab.setAttribute(
+      "aria-pressed",
+      Object.keys(defaults).some((key) => state[key] !== defaults[key]),
+    );
+    output.firstChild.textContent =
       state.speed + "× speed" + (state.watch ? " · Autoplay" : "");
-    const stats = find(".mod-stats");
     const [cs, ar, od, hp] = adjustedStats(
       metadata.cs,
       metadata.ar,
@@ -154,47 +175,214 @@ export function openMods(initial, callback, metadata = {}, motion = true) {
     }
     list.append(group);
   }
-  find('[data-action="reset"]').onclick = () => {
+  reset.onclick = () => {
     Object.assign(state, defaults);
     refresh();
   };
+
+  // Beside the bar, Reset sits right of the real Mods tab and the stats at
+  // the bar's end; on a phone the panel covers the bar and keeps them in its
+  // own footer. Moving a focused button blurs it, so move only on a change.
+  let docked;
+  function dock(animate) {
+    if (docked === !phone.matches) return;
+    docked = !phone.matches;
+    dialog.classList.toggle("docked", docked);
+    bar.inert = !docked;
+    if (docked)
+      swapBar(
+        [...bar.querySelectorAll(makingWay)],
+        () => {
+          bar.classList.add("mods-open");
+          tab.after(reset);
+          bar.append(stats, output);
+        },
+        [reset, stats, output],
+        animate,
+      );
+    else {
+      swapBar([], () => bar.classList.remove("mods-open"), [], false);
+      footer.append(reset, stats, output);
+    }
+  }
+  const redock = () => dock(false);
+
+  // Swap bar buttons: what leaves is pinned where it stands, out of the
+  // flow, and slips down as it fades, while what arrives takes its place at
+  // once and rises in just after, each a beat behind the last. Resolves once
+  // the bar has settled. #back and #mods never move.
+  let settle = () => {};
+  function swapBar(leaving, change, entering, animate) {
+    // A new swap cuts the last one short: unpin and drop its fades first, so
+    // nothing below measures a button mid-slide.
+    settle();
+    const calm =
+      !animate ||
+      document.body.classList.contains("motion-off") ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shown = (element) => getComputedStyle(element).display !== "none";
+    leaving = calm ? [] : leaving.filter(shown);
+    // Measure every button before pinning any, as each pin shifts the rest.
+    const spots = leaving.map((element) => [
+      element,
+      element.getAttribute("style"),
+      {
+        position: "absolute",
+        left: element.offsetLeft + "px",
+        top: element.offsetTop + "px",
+        width: element.offsetWidth + "px",
+        height: element.offsetHeight + "px",
+        margin: "0",
+        // Inline, so the bar's hiding rule waits until the fade is done.
+        display: getComputedStyle(element).display,
+        pointerEvents: "none",
+      },
+    ]);
+    for (const [element, , pin] of spots) Object.assign(element.style, pin);
+    change();
+    if (calm) return Promise.resolve();
+    // Slide in screen space, ahead of each button's own skew.
+    const rest = (element) =>
+      getComputedStyle(element).transform.replace("none", "");
+    const low = (element) => "translateY(14px) " + rest(element);
+    const running = [];
+    leaving.forEach((element, index) =>
+      running.push(
+        element.animate(
+          [
+            { opacity: 1, transform: rest(element) || "none" },
+            { opacity: 0, transform: low(element) },
+          ],
+          {
+            duration: 220,
+            delay: index * 40,
+            easing: snappy,
+            fill: "forwards",
+          },
+        ),
+      ),
+    );
+    entering.filter(shown).forEach((element, index) =>
+      running.push(
+        element.animate(
+          [
+            { opacity: 0, transform: low(element) },
+            { opacity: 1, transform: rest(element) || "none" },
+          ],
+          {
+            duration: 300,
+            delay: 70 + index * 40,
+            easing: snappy,
+            fill: "backwards",
+          },
+        ),
+      ),
+    );
+    let settled = false;
+    const unpin = () => {
+      if (settled) return;
+      settled = true;
+      for (const [element, style] of spots) {
+        if (style == null) element.removeAttribute("style");
+        else element.setAttribute("style", style);
+      }
+      for (const animation of running) animation.cancel();
+    };
+    settle = unpin;
+    return Promise.allSettled(
+      running.map((animation) => animation.finished),
+    ).then(unpin);
+  }
+  // The real Back and Mods close the panel instead of doing their own jobs.
+  // Capturing on the bar runs before their handlers in main.js.
+  function handoff(event) {
+    if (!event.target.closest("#back, #mods")) return;
+    event.stopPropagation();
+    finish();
+  }
+  // Keys stay with the panel, so the list behind neither moves nor closes;
+  // a key's default action (Tab, or Enter on a button) still happens.
+  function guard(event) {
+    event.stopPropagation();
+    if (event.type === "keydown" && event.key === "Escape") {
+      event.preventDefault();
+      uiCue("back");
+      finish();
+    }
+  }
+
   let closing = false;
   const animations = [];
   async function finish() {
     if (!dialog.open || closing) return;
     closing = true;
+    // The bar swaps back alongside the panel's exit. Reset and the readouts
+    // leave the page as soon as they have faded, before they could unpin.
+    const settled = docked
+      ? swapBar(
+          [reset, stats, output],
+          () => bar.classList.remove("mods-open"),
+          [...bar.querySelectorAll(makingWay)],
+          motion,
+        ).then(() => {
+          reset.remove();
+          stats.remove();
+          output.remove();
+        })
+      : null;
     if (animations.length) {
       dialog.inert = true;
       list.classList.add("slicing");
       for (const animation of animations) animation.reverse();
-      await Promise.allSettled(
-        animations.map((animation) => animation.finished),
-      );
     }
+    await Promise.allSettled([
+      settled,
+      ...animations.map((animation) => animation.finished),
+    ]);
+    // Wake the page first, so closing can hand focus back to the Mods tab.
+    for (const element of dormant) element.inert = false;
+    bar.inert = false;
     dialog.close();
     dialog.remove();
+    reset.remove();
+    stats.remove();
+    output.remove();
+    bar.classList.remove("mods-open");
+    tab.removeAttribute("aria-expanded");
+    tab.title = tabTitle;
+    bar.removeEventListener("click", handoff, true);
+    removeEventListener("keydown", guard, true);
+    removeEventListener("keyup", guard, true);
+    phone.removeEventListener("change", redock);
+    if (document.activeElement === document.body)
+      tab.focus({ preventScroll: true });
     callback({ ...state });
   }
   find('[data-action="back"]').onclick = finish;
   find(".mod-heading button").onclick = finish;
-  dialog.oncancel = (event) => {
-    event.preventDefault();
-    finish();
-  };
-  dialog.onkeydown = (event) => {
-    event.stopPropagation();
-    if (event.key === "Escape") {
-      event.preventDefault();
-      finish();
-    }
-  };
-  dialog.onkeyup =
-    dialog.onclick =
-    dialog.onwheel =
-      (event) => event.stopPropagation();
+  // The panel now lives inside the selector (#library), whose own listeners
+  // must not see its clicks.
+  dialog.onclick = dialog.onwheel = (event) => event.stopPropagation();
   refresh();
-  document.body.append(dialog);
-  dialog.showModal();
+
+  // Open beneath the bar (just before it, so the bar's raised tabs draw over
+  // the panel). show() rather than showModal() keeps the bar usable, so make
+  // everything else inert by hand, as showModal() would.
+  bar.before(dialog);
+  const dormant = [];
+  for (let node = bar; node !== document.body; node = node.parentElement)
+    for (const other of node.parentElement.children)
+      if (other !== node && other !== dialog && !other.inert)
+        dormant.push(other);
+  for (const element of dormant) element.inert = true;
+  tab.setAttribute("aria-expanded", "true");
+  tab.title = "Close mods";
+  dock(motion);
+  phone.addEventListener("change", redock);
+  bar.addEventListener("click", handoff, true);
+  addEventListener("keydown", guard, true);
+  addEventListener("keyup", guard, true);
+  dialog.show();
   if (!motion || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   // Keep every column on the same timeline, including its stagger, so a

@@ -25,9 +25,11 @@ export function createCarousel(list, stack, motionEnabled) {
       const curve = Math.round(arc(top + pitch / 2) * 10) / 10;
       if (curved) setVar(row, "--curve", curve + "%");
       if (curved && progress > 0) {
+        // Children follow the arc at their own height, so in a long set they
+        // can sit further out than a header scrolled away from the centre.
         children.forEach((child, index) => {
           const y = top + (pitch + index * stride) * progress + stride / 2;
-          setVar(child, "--bend", Math.round(Math.max(0, arc(y) - curve) * 10) / 10 + "%");
+          setVar(child, "--bend", Math.round((arc(y) - curve) * 10) / 10 + "%");
         });
       }
       top += pitch + children.length * progress * stride;
@@ -120,7 +122,45 @@ export function createCarousel(list, stack, motionEnabled) {
     measure(animate && !changed);
   }
 
-  list.addEventListener("scroll", position);
+  // Racing: while the list moves faster than anyone can look at a row, the
+  // rows' tint and cover images fade out and stop painting (style.css
+  // .racing), leaving a translucent panel, so the browser stops repainting
+  // artwork that only blurs past. The speed is smoothed, so one quick wheel
+  // notch doesn't count; hiding and showing use separate speeds, so it
+  // doesn't flicker at the edge; and the images return once the list has
+  // eased off for a moment.
+  let speed = 0, lastScroll = 0, lastScrollTop = 0, racing = false;
+  let settleTimer = 0;
+  function race(now) {
+    const dt = now - lastScroll;
+    const moved = Math.abs(list.scrollTop - lastScrollTop);
+    lastScroll = now;
+    lastScrollTop = list.scrollTop;
+    // A pause starts a fresh measurement instead of averaging across it.
+    if (dt > 150) { speed = 0; return; }
+    const blend = 1 - Math.exp(-dt / 80);
+    speed += (moved / Math.max(dt, 8) - speed) * blend;
+    const row = pitch || 80;
+    // Rows per 100ms: hide above 2.5, keep hidden while still above 1.
+    if (!racing && speed * 100 > row * 2.5) {
+      racing = true;
+      list.classList.add("racing");
+    }
+    if (racing && speed * 100 > row) {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settle, 150);
+    }
+  }
+  function settle() {
+    racing = false;
+    speed = 0;
+    list.classList.remove("racing");
+  }
+
+  list.addEventListener("scroll", () => {
+    position();
+    race(performance.now());
+  });
   for (const event of ["wheel", "pointerdown"])
     list.addEventListener(event, () => { following = false; }, { passive: true });
   new ResizeObserver(() => measure()).observe(list);

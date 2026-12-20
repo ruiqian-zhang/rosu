@@ -14,14 +14,29 @@ dialog#mod-picker {
   background: rgb(12 20 14 / 0.73);
   color: white;
   font: 400 clamp(13px, 1vw, 18px) Comfortaa;
+  /* It opens inside the selector (#library), so on phones, where it covers
+     the bottom bar, it must also clear the details sheet (z-index 8). */
+  z-index: 10;
+}
+/* Beside the real bottom bar, fill the selector above the bar's grid row.
+   The bar follows the panel in the page at the same z-index, so its raised
+   tabs draw over the panel's lower edge. */
+#mod-picker.docked {
+  --clear: calc(clamp(52px, 6.2dvh, 76px) * 0.35 + 1.2vh);
+  position: absolute;
+  grid-area: 1 / 1 / -2 / -1;
+  inset: 0;
+  width: auto;
+  height: auto;
+  z-index: 2;
+}
+/* Back and Reset are the bar's here, so the footer has nothing left. */
+#mod-picker.docked .mod-actions {
+  display: none;
 }
 #mod-picker[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-}
-#mod-picker::backdrop {
-  background: none;
-  backdrop-filter: none;
 }
 #mod-picker [hidden] {
   display: none;
@@ -48,6 +63,13 @@ dialog#mod-picker {
 #mod-picker .mod-groups {
   display: flex;
   gap: 0.75vw;
+  /* Columns are only as tall as their options, with their tops in line,
+     and the row sits just above the bottom bar. Wrapping makes the row a
+     flex line that align-content can move; zero-basis columns never wrap.
+     "safe" keeps the tops reachable when the panel is short. */
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: safe flex-end;
   overflow: hidden auto;
   padding: 0 max(6vw, 7vh) 1.2vh;
   overscroll-behavior: contain;
@@ -58,6 +80,10 @@ dialog#mod-picker {
   min-width: 0;
   min-height: max-content;
   transform: skew(var(--slant));
+  /* Skew from the top so columns of different heights keep their headers
+     the same distance apart; from the centre, a tall column's top leans
+     into a short neighbour's. */
+  transform-origin: top;
   border-radius: var(--corner);
   background: #2d372f;
   box-shadow: inset 0 0 0 2px #82948225;
@@ -68,6 +94,13 @@ dialog#mod-picker {
   margin-block: -9vh -3vh;
   padding-block: 9vh 4.2vh;
   pointer-events: none;
+}
+/* Leave room above the bar for its raised Mods tab. With no footer to
+   slide under, columns slice in from the panel's own bottom edge. */
+#mod-picker.docked .mod-groups,
+#mod-picker.docked .mod-groups.slicing {
+  margin-bottom: 0;
+  padding-bottom: var(--clear);
 }
 #mod-picker :is(.mod-heading, .mod-actions) {
   z-index: 2;
@@ -150,6 +183,8 @@ dialog#mod-picker {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The panel's own footer, used only on phones, where the panel covers the
+   bottom bar. Beside the bar its Reset and readouts move into the bar. */
 #mod-picker .mod-actions {
   display: flex;
   align-items: center;
@@ -175,8 +210,41 @@ dialog#mod-picker {
 #mod-picker button:enabled:hover {
   filter: brightness(1.15);
 }
-#mod-picker .mod-stats,
-#mod-picker output {
+
+/* While the panel is open beside the bar, the bar keeps Back and Mods,
+   gains Reset and the readouts, and drops the buttons that would act on
+   the list behind the panel (the rosu! disc would also cover the stats). */
+.actions.mods-open
+  > :is(#random, [data-page="settings"], #watch-chart, #music-disc) {
+  display: none;
+}
+/* As far right of Mods as Back sits left of it (style.css .actions #back),
+   and as tall. The bar already skews it and stands its label upright. */
+.actions .mod-reset {
+  height: 98%;
+  translate: 0 -1.5dvh;
+  margin-left: 2.65vw;
+  background: #394248;
+}
+.actions .mod-reset span {
+  padding: 0 1.5vw;
+}
+.mod-reset span {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  white-space: nowrap;
+}
+.actions .mod-reset svg {
+  width: 1.3em;
+  height: 1.3em;
+  stroke-width: 3;
+}
+.actions .mod-reset:hover {
+  filter: brightness(1.22);
+}
+.mod-stats,
+.mod-speed {
   display: flex;
   align-items: center;
   gap: 1vw;
@@ -185,14 +253,25 @@ dialog#mod-picker {
   border-radius: var(--corner);
   font: 600 1em Fredoka;
 }
-#mod-picker .mod-stats {
+.mod-stats {
   margin-left: auto;
 }
-#mod-picker .mod-stats span:first-child {
+.mod-stats span:first-child {
   color: #ffd579;
 }
-#mod-picker output {
+.mod-speed {
   color: #b8ef65;
+  white-space: nowrap;
+}
+/* In the bar the readouts lean with its buttons and keep their text up. */
+.actions :is(.mod-stats, .mod-speed) {
+  height: 64%;
+  padding: 0 1.1vw;
+  transform: skew(var(--slant));
+  background: #2b3338;
+}
+.actions :is(.mod-stats, .mod-speed) > * {
+  transform: skew(var(--upright));
 }
 @media (max-width: 1100px) {
   #mod-picker .mod-group button {
@@ -206,10 +285,10 @@ dialog#mod-picker {
   }
 }
 @media (max-width: 900px) {
-  #mod-picker .mod-stats {
+  .mod-stats {
     display: none;
   }
-  #mod-picker output {
+  .mod-speed {
     margin-left: auto;
   }
   #mod-picker .mod-groups {
@@ -227,7 +306,7 @@ dialog#mod-picker {
   #mod-picker .mod-actions button span {
     gap: 4px;
   }
-  #mod-picker output {
+  #mod-picker .mod-speed {
     padding: 6px;
   }
 }

@@ -4,7 +4,7 @@ import {
   Clock,
   Gauge,
   Layers,
-  BookOpen,
+  Trophy,
   createElement,
 } from "lucide";
 import "./selector.css";
@@ -50,13 +50,19 @@ async function density(element, path, duration) {
   }
 }
 
+// The tab picked on a beatmap (Details or Ranking) carries over to the next
+// beatmap for the session. Projects only show Details but leave it alone.
+let ranking = false;
+
 export function renderDetails(entry, map, speed) {
   const set = entry.map;
   const preview = $("#preview");
   const [month] = entry.tag.split(" · ");
   const primary = $("#info-tab"),
     secondary = $("#more-tab");
-  secondary.textContent = map ? "Ranking" : "Build notes";
+  // Projects only have Details; beatmap difficulties add a Ranking tab.
+  secondary.textContent = "Ranking";
+  secondary.hidden = !map;
   if (map) {
     meta([
       [Layers, map[2].toLocaleString("en-US") + " objects"],
@@ -68,31 +74,25 @@ export function renderDetails(entry, map, speed) {
     meta([
       [CalendarDays, month],
       [Wrench, entry.tools.length + " tools"],
-      [BookOpen, entry.sections.length + " sections"],
     ]);
   }
   function display(more) {
+    more = more && !!map;
     primary.setAttribute("aria-pressed", !more);
     secondary.setAttribute("aria-pressed", more);
     if (!map) {
-      if (more) {
-        preview.innerHTML = entry.sections
-          .map(([title, content]) => slab(`<b>${title}</b><p>${content}</p>`))
-          .join("");
-      } else {
-        preview.innerHTML =
-          slab(
-            `<div class="specs">${fields([
-              ["Creator", "Ruiqian Zhang"],
-              [
-                "Source",
-                `<a target="_blank" rel="noopener" href="${entry.url}">ruiqian.dev ↗</a>`,
-              ],
-              ["Field", entry.category],
-            ])}</div><b>Tools</b><p>${entry.tools.join(" · ")}</p>`,
-          ) +
-          slab(`<b>Overview</b><p>${entry.summary}</p>`);
-      }
+      preview.innerHTML =
+        slab(
+          `<div class="specs">${fields([
+            ["Creator", "Ruiqian Zhang"],
+            [
+              "Source",
+              `<a target="_blank" rel="noopener" href="${entry.url}">ruiqian.dev ↗</a>`,
+            ],
+            ["Field", entry.field ?? entry.category],
+          ])}</div><b>Tools</b><p>${entry.tools.join(" · ")}</p>`,
+        ) +
+        slab(`<b>Overview</b><p>${entry.summary}</p>`);
       return;
     }
     const [name, id, count, , circles, sliders] = map;
@@ -102,24 +102,34 @@ export function renderDetails(entry, map, speed) {
         .filter((s) => Number.isFinite(s?.score) && Number.isFinite(s.accuracy));
     } catch {}
     if (more) {
+      if (!scores.length) {
+        // Empty leaderboard: a centered placeholder instead of a slab.
+        const empty = document.createElement("div");
+        empty.className = "rank-empty";
+        empty.innerHTML =
+          "<strong>No scores yet</strong><p>Play this difficulty to set the first score!</p>";
+        const icon = createElement(Trophy);
+        icon.setAttribute("aria-hidden", "true");
+        empty.prepend(icon);
+        preview.replaceChildren(empty);
+        return;
+      }
       preview.innerHTML = slab(
         "<b>Local ranking · " +
           name +
           "</b>" +
-          (scores.length
-            ? scores
-                .map(
-                  (s, i) =>
-                    // Each entry reopens its results screen; those saved
-                    // with a replay can also be watched.
-                    `<button class="rank-row" data-index="${i}" title="${
-                      s.replay ? "View results and replay" : "View results (no replay saved for this score)"
-                    }"><span>#${i + 1} · ${Number(s.score).toLocaleString()} · ${Number(s.accuracy).toFixed(2)}%</span><em>${
-                      s.replay ? "Results · Replay" : "Results"
-                    } ›</em></button>`,
-                )
-                .join("")
-            : "<p>No records yet. Finish a manual run to save a score.</p>"),
+          scores
+            .map(
+              (s, i) =>
+                // Each entry reopens its results screen; those saved
+                // with a replay can also be watched.
+                `<button class="rank-row" data-index="${i}" title="${
+                  s.replay ? "View results and replay" : "View results (no replay saved for this score)"
+                }"><span>#${i + 1} · ${Number(s.score).toLocaleString()} · ${Number(s.accuracy).toFixed(2)}%</span><em>${
+                  s.replay ? "Results · Replay" : "Results"
+                } ›</em></button>`,
+            )
+            .join(""),
       );
       return;
     }
@@ -162,7 +172,13 @@ export function renderDetails(entry, map, speed) {
       slab('<b>Object density</b><div class="density"></div>');
     density(preview.querySelector(".density"), map[10], set.duration);
   }
-  primary.onclick = () => display(false);
-  secondary.onclick = () => display(true);
-  display(false);
+  primary.onclick = () => {
+    if (map) ranking = false;
+    display(false);
+  };
+  secondary.onclick = () => {
+    ranking = true;
+    display(true);
+  };
+  display(ranking);
 }
