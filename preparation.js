@@ -49,6 +49,7 @@ export function createPreparation(game) {
   const controls = find(".prep-settings");
   const bar = document.querySelector("#library .actions");
   const library = bar.parentElement;
+  const backdrop = library.querySelector(".selector-background");
   const next = bar.nextSibling;
   const phone = matchMedia("(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 760px)");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -76,6 +77,9 @@ export function createPreparation(game) {
       for (const animation of element.getAnimations()) animation.cancel();
     screen.classList.remove("leaving");
     screen.classList.add("loading");
+    // Carry the decoded cover and any in-progress selection fade into the
+    // modal. Keep it below the rotation prompt and loading controls.
+    game.prepend(backdrop);
     screen.append(bar);
     screen.hidden = false;
     for (const button of bar.children) {
@@ -132,6 +136,7 @@ export function createPreparation(game) {
     controls.scrollTop = 0;
   }
   function hide() {
+    if (backdrop.parentElement === game) library.prepend(backdrop);
     if (bar.parentElement === screen) {
       library.insertBefore(bar, next);
       for (const button of bar.children) button.inert = false;

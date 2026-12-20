@@ -1,20 +1,50 @@
 #mixer {
+  --shadow-width: min(100vw, 1vw + min(36vmin, 410px) + 150px);
   position: fixed;
   left: 1vw;
   top: 52%;
-  transform: translate(-15%, -50%);
+  transform: translate(calc(-1 * var(--shadow-width)), -50%);
   opacity: 0;
-  transition:
-    opacity 0.18s,
-    transform 0.18s;
+  visibility: hidden;
   display: grid;
   gap: 1.25vmin;
   pointer-events: none;
   z-index: 3000;
 }
+#mixer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -1vw;
+  top: calc(50% - 52dvh);
+  width: var(--shadow-width);
+  height: 100dvh;
+  background: linear-gradient(90deg, #06070be6, #06070b99 45%, transparent);
+  pointer-events: none;
+}
 #mixer.visible {
+  visibility: visible;
   opacity: 1;
   transform: translate(0, -50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.motion-off) #mixer {
+    transition:
+      transform 240ms cubic-bezier(.4, 0, .8, .3),
+      opacity 200ms,
+      visibility 0s 240ms;
+  }
+  body:not(.motion-off) #mixer.visible {
+    transition-delay: 0s;
+    transition-timing-function: cubic-bezier(.2, .8, .3, 1);
+  }
+  /* The first volume change mounts the mixer in the current screen. */
+  @starting-style {
+    #mixer.visible {
+      transform: translate(calc(-1 * var(--shadow-width)), -50%);
+      opacity: 0;
+    }
+  }
 }
 #mixer button {
   position: relative;
@@ -68,7 +98,7 @@ body:not(.motion-off) #mixer.visible button:hover {
 #freedom #pause-overlay {
   position: absolute;
   inset: 0;
-  background: #010307cf;
+  background: #000c;
   z-index: 5;
   display: grid;
   grid-template-rows: 34% 32% 34%;
@@ -95,43 +125,61 @@ body:not(.motion-off) #mixer.visible button:hover {
   grid-template-rows: repeat(3, 1fr);
 }
 #freedom .pause-actions button {
+  --accent: #8bb000;
   position: relative;
-  overflow: hidden;
   transform: skew(var(--slant));
-  border-radius: var(--corner);
-  background: #8bb000;
+  border-radius: 6px;
+  background: var(--accent);
   color: white;
   font: 600 clamp(17px, 3vmin, 40px) Fredoka;
   text-shadow: 0 0.08em #0003;
-  transition:
-    filter 0.17s,
-    scale 0.17s;
+  transition: scale 180ms cubic-bezier(.2,.8,.3,1);
 }
-#freedom .pause-actions button:before {
+/* Confine the glow to the ends of its row, clear of the adjacent buttons. */
+.pause-actions button::after {
   content: "";
   position: absolute;
-  inset: 0 -5%;
-  transform: skew(var(--upright));
+  inset: 0 -4.5%;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, transparent, var(--accent)) left / 4.2% 100% no-repeat,
+    linear-gradient(to left, transparent, var(--accent)) right / 4.2% 100% no-repeat;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.pause-actions button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='150'%3E%3Cpath d='M0 80L76 -48L152 80Z M15 58L91 -70L167 58Z M270 170L350 32L430 170Z M290 180L370 42L450 180Z M360 30L415 -65L470 30Z' stroke='white' stroke-width='3' fill='none' opacity='.18'/%3E%3C/svg%3E")
     0 50% / 44vmin auto;
 }
 #freedom .pause-actions button:nth-child(2) {
-  background: #efab00;
+  --accent: #efab00;
 }
 #freedom .pause-actions button:nth-child(2):before {
   background-position: 12vmin 10%;
 }
 #freedom .pause-actions button:nth-child(3) {
-  background: #ab1d28;
+  --accent: #ab1d28;
 }
 #freedom .pause-actions button:nth-child(3):before {
   background-position: 23vmin 75%;
   opacity: 0.45;
 }
-#freedom .pause-actions button:is(:hover, :focus-visible) {
-  filter: brightness(1.18);
-  scale: 1.04 1;
-  translate: none;
+#freedom .pause-actions button:is(:hover, :active) {
+  scale: 1.125 1;
+}
+.pause-actions button:is(:hover, :active)::after {
+  opacity: .38;
+}
+@media (prefers-reduced-motion: reduce) {
+  #freedom .pause-actions button,
+  .pause-actions button::after {
+    transition: none;
+  }
 }
 .pause-actions span {
   display: inline-block;
@@ -144,6 +192,51 @@ body:not(.motion-off) #mixer.visible button:hover {
 }
 #pause-details b {
   font-family: Fredoka;
+}
+#resume-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #05030b45;
+  touch-action: none;
+  animation: pause-in 160ms ease-out;
+}
+#resume-gate p {
+  position: absolute;
+  top: 47%;
+  translate: 0 -50%;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  color: #ffcf21;
+  font: 600 min(4.6vmin, 3.5vw) / 1.25 Comfortaa, sans-serif;
+  letter-spacing: .18em;
+  text-shadow: 0 2px 5px #000, 0 0 18px #000;
+  pointer-events: none;
+}
+#resume-gate.near-prompt p {
+  top: 28%;
+}
+#resume-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max(44px, 4vmin);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: transparent;
+}
+#resume-target::before {
+  content: "";
+  width: max(24px, 4vmin);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffa000;
+  box-shadow: 0 0 6px 2px #ff9700, 0 0 1.8vmin .65vmin #ff8a00a8,
+    0 0 4vmin 1.2vmin #ff8a004d;
+}
+#resume-target:is(:hover, :focus-visible)::before {
+  outline: 2px solid #ffe48a;
+  outline-offset: 4px;
 }
 #Input h5 {
   font: 600 18px Fredoka;
@@ -238,12 +331,6 @@ body:not(.motion-off) #mixer.visible button:hover {
 }
 .preferences > div {
   scroll-margin-top: 32px;
-}
-#mixer:not(.visible) {
-  visibility: hidden;
-}
-body:has(#library:not([hidden])) > #mixer {
-  display: none;
 }
 @media (min-width: 761px) {
   aside[data-key="settings"]:has(#keys:not([hidden])) {

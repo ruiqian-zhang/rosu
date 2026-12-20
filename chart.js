@@ -91,6 +91,7 @@ export function parseChart(source, mods = {}) {
     line.split(",").map(Number),
   );
   const speed = number("SliderMultiplier");
+  const tickRate = Number(source.match(/^SliderTickRate:\s*([\d.]+)/m)?.[1]) || 1;
   let index = 0,
     beat = 0,
     velocity = 1,
@@ -108,7 +109,7 @@ export function parseChart(source, mods = {}) {
     }
     if (type & 4 || color < 0) {
       combo = 0;
-      color = (color + 1) % 4;
+      color = (color + 1) % 3;
     }
     const obj = { x, y, time, end: time, n: ++combo, color };
     if (type & 8) {
@@ -119,9 +120,26 @@ export function parseChart(source, mods = {}) {
       const length = Number(parts[7]);
       obj.repeats = Number(parts[6]);
       obj.span = (length * beat) / (100 * speed * velocity);
+      obj.tickInterval = beat / tickRate;
       obj.end = time + obj.span * obj.repeats;
       obj.path = sliderPath(obj, parts[5], length);
     }
+    // Resolve the sample bank and volume once per edge, not on the hit frame.
+    // Reversals can cross a timing point without changing the slider's speed.
+    const sample = (parts[obj.path ? 10 : obj.spinner ? 6 : 5] || "").split(":").map(Number);
+    const flags = obj.path ? parts[8]?.split("|") : null;
+    const banks = obj.path ? parts[9]?.split("|") : null;
+    let point = index - 1;
+    obj.sounds = Array.from({ length: (obj.repeats || 0) + 1 }, (_, edge) => {
+      const at = obj.path ? time + edge * obj.span : obj.end;
+      while (timing[point + 1]?.[0] <= at) point++;
+      const bank = banks?.[edge]?.split(":").map(Number) || sample;
+      return {
+        flags: Number(flags?.[edge] ?? (edge ? 0 : parts[4])),
+        bank: bank[1] || bank[0] || timing[point]?.[3] || 1,
+        volume: (sample[3] || timing[point]?.[5] || 100) / 100,
+      };
+    });
     if (mods.hard || mods.mirror) {
       for (const p of [obj, ...(obj.path || [])]) {
         if (mods.hard) p.y = 384 - p.y;
@@ -129,6 +147,9 @@ export function parseChart(source, mods = {}) {
       }
     }
     return obj;
+  });
+  objects.forEach((obj, i) => {
+    obj.comboEnd = i === objects.length - 1 || objects[i + 1].n === 1;
   });
   const [cs, ar, od, hp] = adjustedStats(
     number("CircleSize"),

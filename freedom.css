@@ -181,6 +181,12 @@ dialog#freedom {
   font-size: 1.4em;
 }
 
+#freedom #section-result {
+  width: min(64vw, 65vmin);
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
 #freedom #game-message {
   inset: 50% auto auto 50%;
   translate: -50% -50%;
@@ -349,7 +355,7 @@ dialog#freedom {
 }
 
 @media (hover: hover) {
-  #freedom button:enabled:not(#back):hover {
+  #freedom button:enabled:not(#back, #resume-target, .pause-actions button):hover {
     filter: brightness(1.25);
     translate: 0 -2px;
   }

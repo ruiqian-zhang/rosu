@@ -17,12 +17,9 @@ function prepareSounds() {
 
 export function unlockSounds() {
   prepareSounds();
-  if (context?.state === "suspended") context.resume().catch(() => {});
+  if (context?.state === "suspended" || context?.state === "interrupted")
+    context.resume().catch(() => {});
   return context;
-}
-
-export function hitSample() {
-  return sample;
 }
 
 // Keep input responsive even when another control has just played a sound.
@@ -119,7 +116,7 @@ export function installMenuSounds() {
   const controls = 'button:enabled, a[href], input[type="checkbox"], #shade';
   const cards = "[data-project], .chart-list button, .project-child";
   const handled =
-    cards + ", #music-disc, #watch-chart, #random, #mute, [data-band]";
+    cards + ", #music-disc, #watch-chart, #random, #mute, [data-band], #pause-overlay button, #resume-target";
   document.addEventListener(
     "pointerdown",
     (event) => {
@@ -143,7 +140,7 @@ export function installMenuSounds() {
       const control = event.target.closest(controls);
       if (control === hovered) return;
       hovered = control;
-      if (!control || control.id === "shade") return;
+      if (!control || control.id === "shade" || control.closest("#pause-overlay, #resume-gate")) return;
       if (control.matches(cards)) uiCue("card");
       else if (control.matches("header button")) uiCue("toolbar");
       else if (control.matches(".tile, #disc, #music-disc")) uiCue("tile");

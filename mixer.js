@@ -63,7 +63,19 @@ function display(index) {
   });
   mixer.classList.add("visible");
   clearTimeout(timer);
-  timer = setTimeout(() => mixer.classList.remove("visible"), 1000);
+  if (!mixer.classList.contains("pinned"))
+    timer = setTimeout(() => mixer.classList.remove("visible"), 1000);
+}
+// A click keeps the dials available while the pointer travels across the screen.
+export function pinMixer(open) {
+  mixer.classList.toggle("pinned", open);
+  if (open) {
+    display(0);
+    knobs[0].focus({ preventScroll: true });
+  } else {
+    clearTimeout(timer);
+    mixer.classList.remove("visible");
+  }
 }
 knobs.forEach((el, i) => (el.onclick = () => set(i, levels[i] ? 0 : saved[i])));
 export function installMixer(enabled, tick) {
@@ -71,7 +83,7 @@ export function installMixer(enabled, tick) {
     "wheel",
     (e) => {
       if (
-        !enabled() ||
+        (!enabled() && !(mixer.classList.contains("pinned") && mixer.contains(e.target))) ||
         e.ctrlKey ||
         e.metaKey ||
         !e.deltaY ||

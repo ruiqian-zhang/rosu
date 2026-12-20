@@ -1,5 +1,6 @@
 // Master volume and mute in the top bar. Music comes from the beatmap sets
 // (see freedom.js); each audio source applies the volume through mixer.js.
+import { pinMixer } from "./mixer.js";
 const $ = (selector) => document.querySelector(selector);
 const volume = $("#volume");
 const mute = $("#mute");
@@ -12,15 +13,15 @@ function adjust() {
   if (value) lastVolume = value;
   localStorage.setItem("musicVolume", value);
   $("#level").textContent = value + "%";
-  // The speaker icons show the muted state; the header button opens the
-  // slider, and the toggle inside it mutes.
+  // Both speaker icons reflect the master channel.
   mute.dataset.muted = muteToggle.dataset.muted = String(!value);
   muteToggle.setAttribute("aria-label", value ? "Mute" : "Unmute");
   muteToggle.setAttribute("aria-pressed", String(!value));
 }
 volume.addEventListener("input", adjust);
-// The speaker button drops a volume slider out of the top bar.
-const phone = matchMedia("(max-width: 760px)");
+export const phoneLayout = matchMedia(
+  "(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 760px)",
+);
 const pop = $("#volume-pop");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let slide;
@@ -29,7 +30,6 @@ let slide;
 // sliding beneath it.
 function showSlider(open) {
   const wasOpen = pop.classList.contains("open") && slide?.playbackRate !== -1;
-  mute.setAttribute("aria-expanded", String(open));
   if (open === wasOpen) return;
   const motion = !still.matches && !document.body.classList.contains("motion-off");
   if (open) pop.classList.add("open");
@@ -57,26 +57,35 @@ function showSlider(open) {
   };
 }
 mute.setAttribute("aria-label", "Volume");
-mute.setAttribute("aria-controls", "volume-pop");
-mute.onclick = () => {
-  const open = !pop.classList.contains("open") || slide?.playbackRate < 0;
-  showSlider(open);
-  if (open) volume.focus({ preventScroll: true });
-};
+function syncLayout() {
+  pinMixer(false);
+  showSlider(false);
+  mute.setAttribute("aria-expanded", "false");
+  mute.setAttribute("aria-controls", phoneLayout.matches ? "volume-pop" : "mixer");
+}
+const expanded = () => mute.getAttribute("aria-expanded") === "true";
+function showVolume(open) {
+  mute.setAttribute("aria-expanded", String(open));
+  if (phoneLayout.matches) {
+    showSlider(open);
+    if (open) volume.focus({ preventScroll: true });
+  } else pinMixer(open);
+}
+mute.onclick = () => showVolume(!expanded());
 muteToggle.onclick = () => {
   volume.value = Number(volume.value) ? 0 : lastVolume;
   volume.dispatchEvent(new Event("input"));
 };
 document.addEventListener("pointerdown", (event) => {
-  if (!event.target.closest("#volume-pop, #mute")) showSlider(false);
+  if (expanded() && !event.target.closest("#volume-pop, #mute, #mixer")) showVolume(false);
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || !pop.classList.contains("open")) return;
-  if (pop.contains(document.activeElement)) mute.focus({ preventScroll: true });
-  showSlider(false);
-});
-phone.addEventListener("change", () => {
-  showSlider(false);
-  adjust();
-});
+  if (event.key !== "Escape" || !expanded()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  showVolume(false);
+  mute.focus({ preventScroll: true });
+}, true);
+phoneLayout.addEventListener("change", syncLayout);
+syncLayout();
 adjust();

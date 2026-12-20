@@ -1,7 +1,7 @@
 import { createCarousel } from "./selector-motion.js";
 import { setSelectorBackground } from "./selector-background.js";
 import countryFlag from "./china.svg";
-import "./music.js";
+import { phoneLayout } from "./music.js";
 import { installMixer } from "./mixer.js";
 import { installMenuSounds, menuSound, uiCue } from "./sounds.js";
 import { adjustedStats } from "./chart.js";
@@ -12,6 +12,7 @@ import {
   previewMap,
   beatmaps,
   setBeatmap,
+  setCursorSize,
   previewPaused,
   currentBeatmap,
   previewProgress,
@@ -25,6 +26,7 @@ import {
 import "./motion.css";
 import { initAmbience } from "./ambience.js";
 import { initMenu } from "./menu.js";
+import { initCursorTrail } from "./cursor-trail.js";
 import {
   Mail,
   Copy,
@@ -128,6 +130,7 @@ const defaults = {
   draw: "KeyC",
   disableMouse: false,
   sensitivity: 1,
+  cursorSize: 1,
   disableTouch: false,
   hour24: false,
   dim: 70,
@@ -145,6 +148,7 @@ if (saved.dimDefault == null && saved.dim === 28) delete saved.dim;
 saved.dimDefault = defaults.dim;
 const settings = { ...defaults, ...saved };
 function apply() {
+  setCursorSize(settings.cursorSize);
   document.body.classList.toggle("motion-off", !settings.motion);
   $("#menu-tip").hidden = !settings.tips;
   localStorage.setItem("prefs", JSON.stringify(settings));
@@ -321,7 +325,8 @@ window.addEventListener("blur", () => {
 aside.addEventListener("focusout", (e) => {
   if (e.target === bindingButton) cancelBinding();
 });
-const sliderText = (key, value) => value + (key === "sensitivity" ? "×" : "%");
+const sliderText = (key, value) =>
+  value + (key === "sensitivity" || key === "cursorSize" ? "×" : "%");
 function preferenceRow([key, label]) {
   const value = settings[key];
   if (bindingLabels[key]) {
@@ -338,10 +343,10 @@ function preferenceRow([key, label]) {
     </div>`;
   }
   const toggle = typeof value === "boolean";
-  const range =
-    key === "sensitivity"
-      ? 'min="0.1" max="6" step="0.1"'
-      : 'min="0" max="100"';
+  const range = {
+    sensitivity: 'min="0.1" max="6" step="0.1"',
+    cursorSize: 'min="0.1" max="2" step="0.1"',
+  }[key] ?? 'min="0" max="100"';
   const control = toggle
     ? `<label>${label}<input data-setting="${key}" type="checkbox" ${value ? "checked" : ""}></label>`
     : `<label><span>${label}<span class="slider-value" aria-hidden="true">${sliderText(key, value)}</span></span>
@@ -371,7 +376,7 @@ function preferences() {
    group === "Input"
      ? `<button class="quick" id="configure">Configure…</button>
  <h5>Device · Touch</h5>${preferenceRow(["disableTouch", "Disable taps during gameplay"])}
- <h5>Device · Mouse</h5>${preferenceRow(["sensitivity", "Cursor sensitivity"])}${preferenceRow(["disableMouse", "Disable mouse buttons during gameplay"])}`
+ <h5>Device · Mouse</h5>${preferenceRow(["cursorSize", "Cursor size"])}${preferenceRow(["sensitivity", "Cursor sensitivity"])}${preferenceRow(["disableMouse", "Disable mouse buttons during gameplay"])}`
      : ""
  }</div>`,
    )
@@ -1365,10 +1370,6 @@ installMixer(
     (screen !== "projects" && aside.hidden && !modal.open),
   value => uiCue("volume", value),
 );
-// Phone layouts (mobile.css) move Mods and Random up beside the search.
-const phoneLayout = matchMedia(
-  "(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 760px)",
-);
 let returnAnimations = [];
 let entryAnimations = [];
 function enterProjects() {
@@ -1763,4 +1764,5 @@ function frame(ms) {
 requestAnimationFrame(frame);
 initAmbience(settings);
 initMenu(settings);
+initCursorTrail(settings);
 installMenuSounds();

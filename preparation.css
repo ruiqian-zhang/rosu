@@ -7,18 +7,16 @@
   padding-bottom: 6dvh;
   text-shadow: 0 2px 4px #10051999;
 }
-/* Fade the artwork separately so the selector bar stays solid on entry. */
-#preparation::before {
-  content: "";
-  position: absolute;
-  inset: -3vmin;
-  background:
-    linear-gradient(90deg, #12091a4d, #130b1840 60%, #140b1c77),
-    var(--freedom-cover) center / cover;
-  filter: blur(1.4vmin);
-  animation: prep-in 0.35s ease-out;
+/* Keep the selector artwork until the player's dim and blur take over. */
+#freedom > .selector-background {
+  z-index: 0;
 }
-#preparation.loading::before,
+#freedom:has(> .selector-background):not(:has(#preparation.leaving))::before {
+  content: none;
+}
+#freedom:has(#preparation.leaving) > .selector-background {
+  animation: prep-in 0.4s ease-in reverse both;
+}
 #preparation.loading :is(.prep-map, .prep-settings) {
   display: none;
 }
@@ -30,7 +28,6 @@
 #preparation.loading #back {
   pointer-events: auto;
 }
-#preparation.leaving::before,
 #preparation.leaving :is(.prep-map, .prep-settings) {
   animation: prep-out 0.4s ease-in both;
 }

@@ -639,7 +639,6 @@
      readable over bright art, with a hairline edge. Only these small tiles
      blur, never a large area. */
   header > button::after,
-  header #audio-controls::after,
   header #audio-controls > #mute::after {
     content: "";
     position: absolute;
@@ -661,10 +660,6 @@
   }
   header #profile {
     text-shadow: 0 1px 3px #000c;
-  }
-  /* The speaker only gets its own tile upright, below. */
-  header #audio-controls > #mute::after {
-    content: none;
   }
   header button::before {
     inset: 0;
@@ -932,26 +927,17 @@
   }
 }
 
-/* == Portrait settings and volume == */
-@media (orientation: portrait) and (max-width: 760px) {
-  /* Volume: the panel spans the screen under the top bar, as before the
-     pills; the pill moves from the wrapper onto the speaker button so the
-     wrapper no longer anchors the panel. */
+/* Anchor the slider to the whole phone toolbar. In landscape the speaker
+   tile alone can be narrower than the mute button and percentage label. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
   header #audio-controls {
     position: static;
-  }
-  header #audio-controls::after {
-    display: none;
   }
   header #audio-controls > #mute {
     position: relative;
     isolation: isolate;
     height: 100%;
-  }
-  /* The speaker button wears the glass tile here (styled with the other
-     top-bar tiles above). */
-  header #audio-controls > #mute::after {
-    content: "";
   }
   #volume-pop {
     top: calc(100% + 2px);
@@ -969,13 +955,17 @@
   }
   #volume-pop #volume {
     height: 44px;
+    touch-action: none;
+    -webkit-appearance: none;
   }
   #volume-pop #level {
     min-width: 3.2em;
     text-align: right;
     font: 600 15px Fredoka;
   }
+}
 
+@media (orientation: portrait) and (max-width: 760px) {
   /* Settings: full screen under the top bar, section chips that scroll
      sideways and stay put, and compact rows. */
   aside[data-key="settings"] {

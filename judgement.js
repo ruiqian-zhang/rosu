@@ -61,6 +61,7 @@ export function createRun(chart, auto, hitSound = () => {}) {
     changeHealth(-elapsed * drainPerSecond / 1000);
   }
 
+  let cleanCombo = true;
   function judge(o, value, time) {
     o.done = true;
     o.grade = value;
@@ -73,8 +74,11 @@ export function createRun(chart, auto, hitSound = () => {}) {
     stats.accuracy = (100 * points) / (300 * ++judged);
     stats.finished = stats.failed || judged === objects.length;
     const { x, y } = o.path && o.started ? ballAt(o, o.end) : o;
-    feedback.push({ x, y, value, time });
-    if (value) hitSound();
+    if (o.n === 1) cleanCombo = true;
+    if (value < 100) cleanCombo = false;
+    const katu = value === 100 && o.comboEnd && cleanCombo;
+    feedback.push({ x, y, value, time, katu });
+    if (value) hitSound(o.sounds?.[o.repeats || 0]);
   }
 
   function startSlider(o, time, pointer, grade) {
@@ -83,7 +87,7 @@ export function createRun(chart, auto, hitSound = () => {}) {
     o.followed = 0;
     o.nextRepeat = 1;
     o.last = { time, x: pointer.x, y: pointer.y, held: true };
-    hitSound();
+    hitSound(o.sounds?.[0]);
   }
 
   function tap(time, pointer) {
@@ -140,7 +144,16 @@ export function createRun(chart, auto, hitSound = () => {}) {
           Math.atan2(previous.y - o.y, previous.x - o.x);
         const radians = Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)));
         const turns = Math.max(1, duration / 500);
-        o.progress = Math.min(1, o.progress + radians / (2 * Math.PI * turns));
+        const progress = o.progress + radians / (2 * Math.PI * turns);
+        o.progress = Math.min(1, progress);
+        // Each full extra turn earns a sound, without changing the grade.
+        if (progress > 1 && now.time <= o.end) {
+          o.extraTurns = (o.extraTurns || 0) + (progress - 1) * turns;
+          if (o.extraTurns >= 1) {
+            o.extraTurns--;
+            hitSound({ bonus: true });
+          }
+        }
       }
     }
     if (now.time >= o.end) judge(o, coverageGrade(o.progress), o.end);
@@ -183,7 +196,7 @@ export function createRun(chart, auto, hitSound = () => {}) {
       ) {
         const at = o.time + o.span * o.nextRepeat++;
         if (auto || (now.held && distance(now, ballAt(o, at)) <= 2.4 * radius))
-          hitSound();
+          hitSound(o.sounds?.[o.nextRepeat - 1]);
       }
       if (time >= o.end) {
         const grade = auto ? 300 : coverageGrade(o.followed / (o.end - o.time));

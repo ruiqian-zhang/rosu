@@ -1,6 +1,10 @@
 import "./freedom.css";
 import { level } from "./mixer.js";
-import { unlockSounds, hitSample } from "./sounds.js";
+import { unlockSounds } from "./sounds.js";
+import { gameAudio } from "./gameplay-audio.js";
+import { skinImage, loadSkin } from "./skin.js";
+import { desktopCursor } from "./skin-cursor.js";
+import { updateSkinLabel } from "./skin-hud.js";
 import freedomSong from "./autoplay/freedom.mp3";
 import freedomCover from "./autoplay/freedom.jpg";
 import circlesSong from "./autoplay/circles/circles.mp3";
@@ -27,7 +31,7 @@ game.innerHTML = `<canvas id="field"></canvas>
 <div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span>♥</span><div><i></i></div></div>
 <div id="score"></div><div id="accuracy"></div><div id="combo"></div>
 <progress id="song-progress" max="1" value="0" aria-label="Song progress"></progress>
-<div id="game-message"></div>
+<div id="game-message"></div><img id="section-result" hidden alt="">
 <button id="touch-pause" aria-label="Pause"><i></i><i></i></button></div>
 <div id="game-panel"></div>
 <div id="results" hidden></div>
@@ -39,6 +43,10 @@ game.innerHTML = `<canvas id="field"></canvas>
 <button data-action="exit"><span>Quit</span></button>
 </div>
 <div id="pause-details"></div>
+</div>
+<div id="resume-gate" hidden>
+<p>Click the orange cursor to resume</p>
+<button id="resume-target" aria-label="Resume at the paused cursor"></button>
 </div>`;
 document.body.append(game);
 const $ = (s) => game.querySelector(s);
@@ -49,9 +57,11 @@ const panel = $("#game-panel"),
 const volume = document.querySelector("#volume");
 volume.addEventListener("input", () => (audio.volume = level(1)));
 const overlay = $("#pause-overlay");
+const resumeGate = $("#resume-gate"), resumeTarget = $("#resume-target");
 const health = $("#health");
 const scoreLabel = $("#score"), comboLabel = $("#combo"), accuracyLabel = $("#accuracy");
 const message = $("#game-message"), progress = $("#song-progress");
+const sectionResult = $("#section-result");
 const results = $("#results");
 const preparation = createPreparation(game);
 const { skip } = preparation;
@@ -188,9 +198,6 @@ let choice = 0,
   state,
   raf,
   serial = 0;
-let sounds,
-  sample,
-  lastHit = -1;
 // Only FREEDOM DiVE has the development-only local archive import.
 const local = beatmaps[0];
 const file = document.createElement("input");
@@ -222,7 +229,6 @@ async function loadMap(blob) {
     const url = (name, type) =>
       URL.createObjectURL(new Blob([files[name]], { type }));
     local.media = {
-      hit: files["normal-hitnormal22.wav"],
       song: url("audio.mp3", "audio/mpeg"),
       charts: local.difficulties.map(([, key]) =>
         strFromU8(
@@ -324,6 +330,9 @@ function songTime() {
   return (clock.time = Math.max(clock.time, Math.min(time, media + clock.step)));
 }
 function stop() {
+  gameAudio.stop();
+  sectionResult.hidden = true;
+  cursorTrail.length = 0;
   clearTimeout(transitionTimer);
   preparation.hide();
   // Keep the last interpolated frame as a floor across pause and resume.
@@ -332,6 +341,8 @@ function stop() {
   game.classList.remove("failing", "fall-away");
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   overlay.hidden = true;
+  resumeGate.hidden = true;
+  hud.inert = false;
   results.hidden = true;
   serial++;
   cancelAnimationFrame(raf);
@@ -744,7 +755,25 @@ export async function openRecord(prefs, set, index, stars, entry) {
   return true;
 }
 const touchScreen = matchMedia("(pointer: coarse) and (hover: none)");
+const desktopScale = () => Math.min(innerWidth / 600, innerHeight / 470);
+const desktopPointer = matchMedia("(hover: hover) and (pointer: fine)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const cursorTrail = [];
+const cursorImage = skinImage("cursor@2x.png");
+cursorImage.addEventListener("load", updateCursor);
+let cursorScale;
+export function setCursorSize(size) {
+  if (cursorScale === size) return;
+  cursorScale = size;
+  updateCursor();
+}
+function updateCursor() {
+  if (desktopPointer.matches && cursorImage.naturalWidth)
+    document.documentElement.style.setProperty("--game-cursor", desktopCursor(desktopScale() * cursorScale));
+}
+desktopPointer.addEventListener("change", updateCursor);
 function resize() {
+  cursorTrail.length = 0;
   const w = innerWidth,
     h = innerHeight,
     dpr = Math.min(devicePixelRatio, 2);
@@ -752,31 +781,16 @@ function resize() {
   canvas.height = h * dpr;
   // Touch screens leave a slimmer margin around the field so it, and its
   // circles, come out bigger.
-  scale = touchScreen.matches ? Math.min(w / 540, h / 404) : Math.min(w / 600, h / 470);
+  scale = touchScreen.matches ? Math.min(w / 540, h / 404) : desktopScale();
   ox = (w - 512 * scale) / 2;
   oy = (h - 384 * scale) / 2;
   ratio = canvas.width / w;
-  if (chart) sprites = createFieldSprites(scale * ratio, chart.radius);
+  if (state === "resuming") positionResumeTarget();
 }
 window.addEventListener("resize", () => {
+  updateCursor();
   if (game.open) resize();
 });
-function hit() {
-  if (
-    !sample ||
-    !level(3) ||
-    state !== "playing" ||
-    sounds.currentTime - lastHit < 0.02
-  )
-    return;
-  lastHit = sounds.currentTime;
-  const node = sounds.createBufferSource(),
-    gain = sounds.createGain();
-  node.buffer = sample;
-  gain.gain.value = level(3) * 0.56;
-  node.connect(gain).connect(sounds.destination);
-  node.start();
-}
 const chartData = () =>
   map.media ? map.media.charts[choice] : bundledCharts[map.difficulties[choice][10]]();
 
@@ -819,18 +833,10 @@ async function start(watch, playback = false, fromSelector = false) {
   const id = serial;
   panel.hidden = hud.hidden = true;
   preparation.mountBar(fromSelector);
-  canvas.style.cursor = "default";
+  canvas.style.cursor = "";
   ctx.resetTransform();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  sounds = unlockSounds();
-  if (sounds && !sample) {
-    hitSample()
-      .then((buffer) => buffer ?? (local.media && sounds.decodeAudioData(local.media.hit.slice().buffer)))
-      .then((buffer) => {
-        sample = buffer;
-      })
-      .catch(() => {});
-  }
+  const soundReady = gameAudio.init(unlockSounds(), overlay);
   try {
     // Manual and autoplay runs share the selected chart and audio.
     const { media } = map;
@@ -849,11 +855,12 @@ async function start(watch, playback = false, fromSelector = false) {
       transitionTimer = setTimeout(() => {
         showPanel(map.title, "Loading " + metadata(), "", "");
       }, 300);
-    const data = await chartData();
+    const [data] = await Promise.all([chartData(), loadSkin(), soundReady]);
     if (!game.open || id !== serial) return;
     clearTimeout(transitionTimer);
+    sprites = createFieldSprites();
     chart = parseChart(data, activeMods);
-    run = createRun(chart, auto, hit);
+    run = createRun(chart, auto, gameAudio.hit);
     // Preserve a full approach even for songs that start on the first note.
     const intro = chart.objects[0].time - Math.max(chart.approach + 150, 1200 * speed);
     leadIn = Math.max(0, -intro / speed);
@@ -873,22 +880,56 @@ async function start(watch, playback = false, fromSelector = false) {
     }
     panel.hidden = true;
     prepareRun();
-  } catch {
-    if (id === serial) picker("Could not load the chart. Try again.");
+  } catch (error) {
+    console.error(error);
+    if (id === serial) picker("Could not load the chart or skin. Try again.");
   }
 }
 function applyBackground() {
   game.style.setProperty("--map-dim", settings.dim / 100);
   game.style.setProperty("--map-blur", settings.blur * 0.25 + "px");
 }
+function positionResumeTarget() {
+  // Pointer coordinates stay in map space. Only clamp the button, never aim.
+  const inside = (value, length, margin) =>
+    Math.max(margin, Math.min(length - margin, value));
+  const x = inside(ox + pointer.x * scale, innerWidth, resumeTarget.offsetWidth / 2);
+  const y = inside(oy + pointer.y * scale, innerHeight, resumeTarget.offsetHeight / 2);
+  resumeTarget.style.left = x + "px";
+  resumeTarget.style.top = y + "px";
+  resumeGate.classList.toggle("near-prompt", y >= innerHeight * 0.38 && y <= innerHeight * 0.56);
+  // Resizing clears the canvas. Redraw without advancing judgement or audio.
+  paint(leadIn ? -leadIn * speed : clock.time);
+}
+function requestResume() {
+  if (state !== "paused" || upright.matches) return;
+  gameAudio.stop();
+  if (auto || replay) return resume();
+  state = "resuming";
+  overlay.hidden = true;
+  hud.inert = true;
+  resumeGate.hidden = false;
+  positionResumeTarget();
+  game.focus({ preventScroll: true });
+}
+function activateResume() {
+  if (state !== "resuming" || upright.matches) return;
+  resume();
+}
+// Wait for a completed click/tap so neither press nor release hits the field.
+resumeTarget.onclick = (event) => {
+  if (event.detail) activateResume();
+};
 function resume() {
   applyBackground();
   overlay.hidden = true;
+  resumeGate.hidden = true;
+  hud.inert = false;
   audio.volume = level(1);
   state = "playing";
   panel.hidden = true;
   hud.hidden = false;
-  canvas.style.cursor = auto || replay ? "default" : "none";
+  canvas.style.cursor = auto || replay ? "" : "none";
   game.focus({ preventScroll: true });
   if (
     settings.sensitivity !== 1 &&
@@ -914,20 +955,25 @@ function skipIntro() {
   game.focus({ preventScroll: true });
   if (songTime() >= skipTo) return;
   audio.currentTime = skipTo / 1000;
+  cursorTrail.length = 0;
   resetClock(skipTo);
   skipTo = 0;
 }
 skip.onclick = skipIntro;
+// Skip sits above the canvas and displays the native cursor while hovered.
+let overSkip = false;
+skip.onpointerenter = (event) => { overSkip = event.pointerType === "mouse"; };
+skip.onpointerleave = () => { overSkip = false; };
 function failSequence() {
   state = "failing";
   if (document.pointerLockElement === canvas) document.exitPointerLock();
-  canvas.style.cursor = "default";
+  canvas.style.cursor = "";
   game.classList.add("failing");
-  if (settings.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+  if (settings.motion && !reducedMotion.matches)
     game.classList.add("fall-away");
   const started = performance.now();
   audio.preservesPitch = false;
-  cue(100);
+  gameAudio.fail();
   function slowDown(now) {
     if (state !== "failing") return;
     const progress = Math.min(1, Math.max(0, (now - started) / 1050));
@@ -950,7 +996,7 @@ function summary(done) {
     overlay.classList.toggle("failed", failed);
     overlay.querySelector("h2").textContent = failed ? "failed" : "paused";
     overlay.querySelector("[data-action=resume]").hidden = failed;
-    canvas.style.cursor = "default";
+    canvas.style.cursor = "";
     overlay.hidden = false;
     $("#pause-details").innerHTML =
       "Retry count <b>" +
@@ -961,10 +1007,10 @@ function summary(done) {
       accuracy.toFixed(2) +
       "%</b>";
     overlay.querySelector("button:not([hidden])").focus({ preventScroll: true });
-    cue(failed ? 155 : 440);
+    if (!failed) gameAudio.pause();
     return;
   }
-  canvas.style.cursor = "default";
+  canvas.style.cursor = "";
   ctx.resetTransform();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   hud.hidden = true;
@@ -989,6 +1035,7 @@ function summary(done) {
         .catch(() => {});
     }
   }
+  gameAudio.applause();
   showResultsScreen();
 }
 function showResultsScreen() {
@@ -1033,9 +1080,9 @@ function render() {
     health.style.setProperty("--hp", hp + "%");
     health.classList.toggle("critical", hp <= 30);
   }
-  updateLabel(accuracyLabel, accuracy.toFixed(2) + "%");
-  updateLabel(comboLabel, combo + "×");
-  updateLabel(scoreLabel, String(score).padStart(8, "0"));
+  updateSkinLabel(accuracyLabel, accuracy.toFixed(2) + "%");
+  updateSkinLabel(comboLabel, combo + "×");
+  updateSkinLabel(scoreLabel, String(score).padStart(8, "0"));
   progress.value = time / chart.objects.at(-1).end;
   if (run.stats.failed) return failSequence();
   if (finished || audio.ended) {
@@ -1053,8 +1100,14 @@ function render() {
     return;
   }
   const rest = chart.breaks.find(([start, end]) => start <= time && time < end);
+  gameAudio.section(rest, hp);
+  const showSection = rest && rest[1] - rest[0] >= 2000 && time < rest[0] + 1100;
+  if (showSection && sectionResult.hidden) {
+    sectionResult.src = skinImage(hp >= 50 ? "section-pass@2x.png" : "section-fail@2x.png").src;
+    sectionResult.hidden = false;
+  } else if (!showSection && !sectionResult.hidden) sectionResult.hidden = true;
   updateLabel(message,
-    rest ? "Break · " + Math.ceil((rest[1] - time) / 1000) + "s"
+    showSection ? "" : rest ? "Break · " + Math.ceil((rest[1] - time) / 1000) + "s"
       : auto && time < chart.objects[0].time - chart.approach ? "Autoplay" : "");
   raf = requestAnimationFrame(render);
 }
@@ -1062,21 +1115,23 @@ function paint(time) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(scale * ratio, 0, 0, scale * ratio, ox * ratio, oy * ratio);
-  drawField(ctx, chart, run, time, pointer, auto, hidden, sprites);
+  const nativeCursor = state === "resuming" || (overSkip && !skip.hidden && !locked && !replay);
+  const trail = settings.motion && !reducedMotion.matches ? cursorTrail : null;
+  if (!trail) cursorTrail.length = 0;
+  drawField(ctx, chart, run, time, nativeCursor ? null : pointer, auto, hidden, sprites, cursorScale, trail);
   while (ink.length && time - ink[0].time > 1150) ink.shift();
   ctx.save();
-  ctx.strokeStyle = "#ff91c7";
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
+  const smoke = skinImage("cursor-smoke.png");
   for (let i = 1; i < ink.length; i++) {
     const p = ink[i],
       prev = ink[i - 1];
     if (p.begin) continue;
     ctx.globalAlpha = Math.max(0, 1 - (time - p.time) / 1150);
-    ctx.beginPath();
-    ctx.moveTo(prev.x, prev.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
+    const steps = Math.ceil(Math.hypot(p.x - prev.x, p.y - prev.y) / 4);
+    for (let j = 0; j < steps; j++) {
+      const t = j / steps;
+      ctx.drawImage(smoke, prev.x + (p.x - prev.x) * t - 6, prev.y + (p.y - prev.y) * t - 6, 12, 12);
+    }
   }
   ctx.restore();
 }
@@ -1186,8 +1241,22 @@ window.addEventListener("mouseup", (e) => held.delete("mouse" + e.button));
 canvas.onpointerup = canvas.onpointercancel = (e) =>
   held.delete("touch" + e.pointerId);
 game.addEventListener("keydown", (e) => {
-  if (state !== "playing" || e.ctrlKey || e.altKey || e.metaKey)
+  // Repeated Escape can force-close a native dialog without a cancelable
+  // cancel event. Keep switching between paused views inside the player.
+  if (e.key === "Escape" && (state === "paused" || state === "resuming" || state === "playing")) {
+    e.preventDefault();
+    if (!e.repeat) state === "paused" ? requestResume() : pause();
     return;
+  }
+  if (e.ctrlKey || e.altKey || e.metaKey)
+    return;
+  if (state === "resuming" && (e.code === settings.kb1 || e.code === settings.kb2)) {
+    e.preventDefault();
+    // Use the same hit area as a click, independent of the frozen aim point.
+    if (!e.repeat && resumeTarget.matches(":hover")) activateResume();
+    return;
+  }
+  if (state !== "playing") return;
   if (e.code === "Space" && !skip.hidden) {
     e.preventDefault();
     if (!e.repeat) skipIntro();
@@ -1208,19 +1277,8 @@ window.addEventListener("keyup", (e) => {
   held.delete(e.code);
   if (e.code === settings?.draw) drawing = false;
 });
-function cue(freq) {
-  if (!sounds || !level(2)) return;
-  const osc = sounds.createOscillator(),
-    gain = sounds.createGain(),
-    now = sounds.currentTime;
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(level(2) * 0.1, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-  osc.connect(gain).connect(sounds.destination);
-  osc.start();
-  osc.stop(now + 0.15);
-}
 function pause() {
+  if (state === "resuming") return summary(false);
   if (state === "playing" || state === "failing") {
     if (leadIn) leadIn = Math.max(0, leadInEnd - performance.now());
     summary(false);
@@ -1235,8 +1293,8 @@ game.oncancel = (e) => {
   e.preventDefault();
   if (state === "finishing") summary(true);
   else if (state === "loading" || state === "preparing" || state === "starting") game.close();
-  else if (state === "playing" || state === "failing") pause();
-  else if (state === "paused") resume();
+  else if (state === "playing" || state === "failing" || state === "resuming") pause();
+  else if (state === "paused") requestResume();
   else if (state === "failed") game.close();
   else if (
     state === "results" &&
@@ -1285,12 +1343,9 @@ panel.onclick =
           retries = 0;
           return start(activeMods.watch);
         case "resume":
-          if (state !== "paused") return;
-          cue(660);
-          return resume();
+          return requestResume();
         case "retry":
           retries++;
-          cue(780);
           return start(auto, replay);
         case "picker":
           return picker();

@@ -1,90 +1,78 @@
 import { ballAt } from "./chart.js";
+import { skinImage } from "./skin.js";
+import { drawCursor, drawCursorTrail } from "./skin-cursor.js";
 
-// Every bundled chart cycles through these four combo colors.
-const colors = ["#84c1ff", "#c0ee64", "#ffb164", "#fce18f"];
-const tau = 2 * Math.PI;
+const colors = ["#96e6ff", "#ff7db1", "#82ffa0"];
 const clamp = (n) => Math.max(0, Math.min(1, n));
 const ease = (n) => n * n * (3 - 2 * n);
 const paths = new WeakMap();
+const spins = new WeakMap();
+const image = (name) => skinImage(name + "@2x.png");
 
-function circle(ctx, p, r, color, width = 0, fraction = 1) {
-  if (fraction <= 0) return;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, r, -Math.PI / 2, tau * fraction - Math.PI / 2);
-  if (width) {
-    ctx.lineWidth = width;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = color;
-    ctx.fill();
+// Keep the skin's transparent padding. All images use double-resolution
+// pixels, and the nominal hit radius in the skin is 64 logical pixels.
+function stamp(ctx, sprite, x, y, scale) {
+  const w = sprite.width * scale / 2, h = sprite.height * scale / 2;
+  ctx.drawImage(sprite, x - w / 2, y - h / 2, w, h);
+}
+
+// Tint the original grayscale face and ring only once. The overlay and
+// digits stay white. One composite face keeps the approach fade uniform.
+function tint(source, color, overlay) {
+  const canvas = document.createElement("canvas");
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(source, 0, 0);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(source, 0, 0);
+  if (overlay) {
+    ctx.globalCompositeOperation = "source-over";
+    stamp(ctx, overlay, canvas.width / 2, canvas.height / 2, 2);
   }
+  return canvas;
 }
 
-function text(ctx, p, label, size, fill, outline = "#171325cc") {
-  ctx.font = `600 ${size}px Fredoka, sans-serif`;
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = size * 0.13;
-  ctx.strokeText(label, p.x, p.y);
-  ctx.fillStyle = fill;
-  ctx.fillText(label, p.x, p.y);
+let sprites;
+export function createFieldSprites() {
+  return sprites ??= {
+    heads: colors.map(color => tint(image("hitcircle"), color, image("hitcircleoverlay"))),
+    rings: colors.map(color => tint(image("approachcircle"), color)),
+    digits: Array.from({ length: 10 }, (_, i) => image("default-" + i)),
+    ball: image("sliderb"),
+    followCircle: image("sliderfollowcircle"),
+    arrow: image("reversearrow"),
+    tick: image("sliderscorepoint"),
+    // Only frames 24 through 40 have nontransparent pixels.
+    points: Array.from({ length: 17 }, (_, i) => image("followpoint-" + (i + 24))),
+    disc: image("spinner-circle"),
+    meter: image("spinner-metre"),
+    rpm: image("spinner-rpm"),
+    clear: image("spinner-clear"),
+    labels: { 0: image("hit0-0"), 50: image("hit50-0"), 100: image("hit100-0"), katu: image("hit100k-0") },
+  };
 }
 
-// Cache fixed artwork at the field's pixel density during preparation.
-export function createFieldSprites(scale, radius) {
-  function sprite(width, height, draw) {
-    const image = document.createElement("canvas");
-    image.width = Math.ceil(width * scale);
-    image.height = Math.ceil(height * scale);
-    const ctx = image.getContext("2d");
-    ctx.scale(image.width / width, image.height / height);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    draw(ctx, { x: width / 2, y: height / 2 });
-    return (target, x, y) =>
-      target.drawImage(image, x - width / 2, y - height / 2, width, height);
+function head(ctx, o, r, remaining, hidden, art) {
+  const scale = r / 64;
+  const color = o.color % colors.length;
+  // The overlay's opaque rim sits 112 physical pixels from its center.
+  stamp(ctx, art.heads[color], o.x, o.y, r / 56);
+  const label = String(o.n);
+  const advance = (art.digits[0].width / 2 - 18) * scale; // HitCircleOverlap
+  let x = o.x - (label.length - 1) * advance / 2;
+  for (const digit of label) {
+    stamp(ctx, art.digits[digit], x, o.y, scale);
+    x += advance;
   }
-  // Blending each layer separately makes a fading circle almost opaque
-  // immediately. Composite once so the entire face follows the same fade.
-  const side = 2 * (radius + 3);
-  const heads = colors.map(color =>
-    sprite(side, side, (ctx, p) => face(ctx, p, radius, color)),
-  );
-  const labels = {};
-  for (const [value, color] of [
-    [0, "#ff5384"], [50, "#ffe675"], [100, "#83f9aa"], [300, "#78ecff"],
-  ]) {
-    const size = value === 300 ? 14 : 21;
-    const draw = sprite(size * 4, size * 2, (ctx, p) =>
-      text(ctx, p, value ? String(value) : "MISS", size, color),
-    );
-    labels[value] = { draw, color };
-  }
-  return { heads, labels };
+  if (!hidden && remaining > 0)
+    stamp(ctx, art.rings[color], o.x, o.y, scale * (1 + remaining * 2.6));
 }
 
-function face(ctx, o, r, color) {
-  const fill = ctx.createLinearGradient(0, o.y - r, 0, o.y + r);
-  fill.addColorStop(0, color);
-  fill.addColorStop(1, "#282341");
-  circle(ctx, o, r + 1.4, "#14101ecc");
-  circle(ctx, o, r, fill);
-  circle(ctx, o, r * 0.84, "#1b143663");
-  circle(ctx, o, r - 1.5, "white", 3);
-}
-
-function head(ctx, o, r, color, remaining, hidden, heads) {
-  heads[o.color](ctx, o.x, o.y);
-  text(ctx, o, String(o.n), r * (o.n > 99 ? 0.8 : 1.02), "white");
-  if (!hidden && remaining > 0) {
-    const approach = r * (1 + remaining * 2.6);
-    circle(ctx, o, approach, "#10101d66", 3.6);
-    circle(ctx, o, approach, color, 2);
-  }
-}
-
-function slider(ctx, o, time, r, color, cursor, alpha, hidden) {
+function slider(ctx, o, time, r, cursor, hidden, art) {
   let path = paths.get(o.path);
   if (!path) {
     path = new Path2D();
@@ -94,86 +82,81 @@ function slider(ctx, o, time, r, color, cursor, alpha, hidden) {
   }
   const elapsed = time - o.time;
   const pass = Math.max(0, Math.floor(elapsed / o.span));
-  const tail = o.path.at(-1);
-  ctx.globalAlpha = alpha;
-  for (const [width, shade] of [
-    [2 * r + 2, "#0d0b19cc"],
-    [2 * r, "#fffc"],
-    [2 * r - 5, "#201d31ed"],
-    [2 * r - 10, color + "22"],
-  ]) {
-    ctx.lineWidth = width;
-    ctx.strokeStyle = shade;
-    ctx.stroke(path);
+  const scale = r / 64;
+  ctx.lineWidth = 2 * r;
+  ctx.strokeStyle = "#969696";
+  ctx.stroke(path);
+  ctx.lineWidth = 1.8 * r;
+  ctx.strokeStyle = "#0a0a0a";
+  ctx.stroke(path);
+  // Mark only the ticks still ahead on this pass, in either direction.
+  if (o.tickInterval > 0) {
+    for (let dt = o.tickInterval; dt < o.span - 10; dt += o.tickInterval) {
+      const arrival = pass * o.span + (pass % 2 ? o.span - dt : dt);
+      if (elapsed >= arrival) continue;
+      const p = ballAt(o, o.time + dt);
+      stamp(ctx, art.tick, p.x, p.y, scale);
+    }
   }
-  circle(ctx, tail, r - 6, color + "80", 1.6);
   if (pass < o.repeats - 1) {
     const atStart = pass % 2;
-    const end = atStart ? o : tail;
+    const end = atStart ? o : o.path.at(-1);
     const offset = Math.min(14, o.path.length - 1);
     const next = atStart ? o.path[offset] : o.path.at(-1 - offset);
     ctx.save();
     ctx.translate(end.x, end.y);
     ctx.rotate(Math.atan2(next.y - end.y, next.x - end.x));
-    const s = r * (0.36 + 0.035 * Math.cos(elapsed / 65));
-    ctx.strokeStyle = "white";
-    ctx.lineWidth = r * 0.2;
-    ctx.beginPath();
-    ctx.moveTo(-s / 2, -s);
-    ctx.lineTo(s / 2, 0);
-    ctx.lineTo(-s / 2, s);
-    ctx.stroke();
+    stamp(ctx, art.arrow, 0, 0, scale * (1 + 0.06 * Math.cos(elapsed / 65)));
     ctx.restore();
   }
   if (elapsed >= 0 && time <= o.end) {
     const p = ballAt(o, time);
-    // A moving ball is still a tracking cue after the Hidden head fades.
     ctx.globalAlpha = hidden ? 0.78 : 1;
-    if (
-      o.started &&
-      cursor &&
-      Math.hypot(cursor.x - p.x, cursor.y - p.y) <= r * 2.4
-    ) {
-      circle(ctx, p, r * 1.6, color + "27");
-      circle(ctx, p, r * 1.6, "#ffffffb0", 1.8);
-    }
-    circle(ctx, p, r * 0.76, color);
-    circle(ctx, p, r * 0.76, "#fff", 2.8);
-    circle(ctx, p, r * 0.48, "#22183388");
+    if (o.started && cursor && Math.hypot(cursor.x - p.x, cursor.y - p.y) <= r * 2.4)
+      stamp(ctx, art.followCircle, p.x, p.y, scale);
+    stamp(ctx, art.ball, p.x, p.y, scale);
   }
 }
 
-function spinner(ctx, o, time, color) {
-  const remaining = clamp((o.end - time) / (o.end - o.time));
-  const progress = clamp(o.progress || 0);
-  circle(ctx, o, 132, "#151026cc");
-  circle(ctx, o, 132, "#fff6", 1.5);
-  circle(ctx, o, 121, "#fff2", 7);
-  circle(ctx, o, 121, color, 7, progress);
-  circle(ctx, o, 48 + remaining * 60, "#fff9", 2);
-  for (let i = 0; i < 24; i++) {
-    const a = (time - o.time) / 300 + (tau * i) / 24;
-    circle(
-      ctx,
-      { x: o.x + 84 * Math.cos(a), y: o.y + 84 * Math.sin(a) },
-      i % 6 ? 1.6 : 4,
-      color,
-    );
+function spinner(ctx, o, time, cursor, art) {
+  // Visual rotation and RPM use cursor motion only; the simulation owns
+  // completion and bonuses. Keep display state separate from replay data.
+  let spin = spins.get(o);
+  if (!spin) {
+    spin = { time, angle: 0, rpm: 0 };
+    spins.set(o, spin);
   }
-  text(
-    ctx,
-    { x: o.x, y: o.y - 13 },
-    progress >= 1 ? "CLEAR" : "SPIN",
-    19,
-    color,
-  );
-  text(
-    ctx,
-    { x: o.x, y: o.y + 12 },
-    Math.floor(progress * 100) + "%",
-    23,
-    "white",
-  );
+  if (cursor && time >= o.time && time > spin.time) {
+    const angle = Math.atan2(cursor.y - o.y, cursor.x - o.x);
+    const dt = time - spin.time;
+    const delta = angle - spin.angle;
+    const radians = Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)));
+    const rpm = dt > 100 ? 0 : radians * 30000 / (Math.PI * dt);
+    spin.rpm += (rpm - spin.rpm) * (1 - Math.exp(-dt / 140));
+    spin.angle = angle;
+    spin.time = time;
+  }
+  const progress = clamp(o.progress || 0);
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  ctx.save();
+  ctx.rotate(spin.angle);
+  stamp(ctx, art.disc, 0, 0, 0.8);
+  ctx.restore();
+  if (progress) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-256, 192 - progress * 384, 512, progress * 384);
+    ctx.clip();
+    stamp(ctx, art.meter, 0, 0, 0.5);
+    ctx.restore();
+  }
+  if (progress >= 1) stamp(ctx, art.clear, 0, -91, 0.65);
+  stamp(ctx, art.rpm, 0, 175, 0.54);
+  ctx.fillStyle = "#fff";
+  ctx.font = "600 15px Fredoka, sans-serif";
+  ctx.fillText(Math.round(spin.rpm), 24, 156);
+  ctx.restore();
 }
 
 function objectPoint(o, time) {
@@ -197,21 +180,25 @@ function autoPoint(objects, index, time) {
   return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
 }
 
-function follow(ctx, a, b, r, time, approach) {
-  if (!b || b.n === 1 || a.spinner || b.spinner || b.time - a.end > 650) return;
+function follow(ctx, a, b, r, time, approach, points) {
+  if (b.n === 1 || a.spinner || b.spinner || b.time - a.end > 650) return;
   const p = objectPoint(a, a.end);
-  const dx = b.x - p.x,
-    dy = b.y - p.y;
-  const count = Math.floor((Math.hypot(dx, dy) - 2 * r) / 14);
-  const alpha =
-    clamp((time + approach - b.time) / 150) * clamp((a.end + 80 - time) / 130);
-  if (count < 1 || !alpha) return;
-  ctx.globalAlpha = alpha * 0.7;
+  const dx = b.x - p.x, dy = b.y - p.y;
+  const length = Math.hypot(dx, dy) - 2 * r;
+  if (length < 12) return;
+  const count = Math.ceil(length / 64);
+  const spacing = length / count;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.globalAlpha = 1;
   for (let i = 0; i < count; i++) {
-    const t = (r + 7 * (2 * i + 1)) / (2 * r + 14 * count);
-    const dot = { x: p.x + dx * t, y: p.y + dy * t };
-    circle(ctx, dot, 2, "white");
+    const t = (i + 0.5) / count;
+    const start = a.end + (b.time - a.end) * t - Math.min(approach, 260);
+    const frame = Math.floor((time - start) * 60 / 1000);
+    if (points[frame]) stamp(ctx, points[frame], r + (i + 0.5) * spacing, 0, spacing / 112);
   }
+  ctx.restore();
 }
 
 export function drawField(
@@ -222,7 +209,9 @@ export function drawField(
   pointer,
   auto,
   hidden,
-  { heads, labels },
+  art,
+  cursorScale = 1,
+  trail,
 ) {
   const { objects, feedback } = run;
   const { radius: r, approach } = chart;
@@ -243,44 +232,40 @@ export function drawField(
   for (let i = last; i >= 0; i--) {
     const o = objects[i];
     if (o.end < time - 400) break;
-    if (o.done) continue;
+    if (!hidden && i < last) follow(ctx, o, objects[i + 1], r, time, approach, art.points);
+    if (o.done) {
+      // Autoplay reaches full progress on the exact frame of judgement.
+      if (o.spinner && o.progress >= 1 && time < o.end + 300) {
+        ctx.globalAlpha = clamp(1 - (time - o.end) / 300);
+        stamp(ctx, art.clear, o.x, o.y - 91, 0.65);
+      }
+      continue;
+    }
     const remaining = (o.time - time) / approach;
     const fade = ease(clamp((1 - remaining) / 0.4));
     const alpha =
       hidden && !o.spinner ? fade * clamp((remaining - 0.22) / 0.38) : fade;
-    const color = colors[o.color];
-    if (!hidden && i < last) follow(ctx, o, objects[i + 1], r, time, approach);
     ctx.globalAlpha = alpha;
-    if (o.spinner) spinner(ctx, o, time, color);
+    if (o.spinner) spinner(ctx, o, time, cursor, art);
     else {
-      if (o.path) slider(ctx, o, time, r, color, cursor, alpha, hidden);
+      if (o.path) slider(ctx, o, time, r, cursor, hidden, art);
       ctx.globalAlpha = alpha;
       if (!o.started && (!o.path || time <= o.time + chart.windows[2]))
-        head(ctx, o, r, color, remaining, hidden, heads);
+        head(ctx, o, r, remaining, hidden, art);
     }
   }
   for (const f of feedback) {
-    const t = (time - f.time) / (f.value === 300 ? 230 : 440);
+    if (f.value === 300) continue; // The skin suppresses perfect judgements.
+    const t = (time - f.time) / 440;
     if (t < 0 || t >= 1) continue;
     ctx.globalAlpha = 1 - t;
-    const { draw, color } = labels[f.value];
-    if (f.value) circle(ctx, f, r * (1 + 0.6 * t), color, 2 * (1 - t));
-    draw(ctx, f.x, f.y - t * 22);
+    const label = art.labels[f.katu ? "katu" : f.value];
+    stamp(ctx, label, f.x, f.y - t * 22, r / 64);
   }
   ctx.globalAlpha = 1;
   if (cursor && Number.isFinite(cursor.x) && Number.isFinite(cursor.y)) {
-    if (auto)
-      for (let i = 8; i > 0; i--)
-        circle(
-          ctx,
-          autoPoint(objects, last, time - i * 6),
-          6 - i * 0.5,
-          "#ffdf7140",
-        );
-    circle(ctx, cursor, 10, "#ffdb4944");
-    circle(ctx, cursor, 6.4, "#20122a");
-    circle(ctx, cursor, 5.4, "#ffcd39");
-    circle(ctx, cursor, 2.8, "white");
-  }
+    if (trail) drawCursorTrail(ctx, trail, cursor, cursorScale);
+    drawCursor(ctx, cursor, cursorScale);
+  } else if (trail) trail.length = 0;
   ctx.restore();
 }
