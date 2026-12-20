@@ -25,6 +25,19 @@ export function createRun(chart, auto, hitSound = () => {}) {
   const hp = chart.hp ?? 5;
   const drainPerSecond = 2 + hp * 0.8;
   let lastDrain = objects[0]?.time ?? 0;
+  // Passive drain pauses during breaks and while a spinner is up, merged so
+  // overlapping spans aren't subtracted twice.
+  const rests = [
+    ...(chart.breaks ?? []).map(([start, end]) => [start, end]),
+    ...objects.filter((o) => o.spinner).map((o) => [o.time, o.end]),
+  ]
+    .sort((a, b) => a[0] - b[0])
+    .reduce((merged, [start, end]) => {
+      const last = merged.at(-1);
+      if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+      else merged.push([start, end]);
+      return merged;
+    }, []);
 
   function changeHealth(amount) {
     stats.health = Math.max(0, Math.min(100, stats.health + amount));
@@ -41,7 +54,7 @@ export function createRun(chart, auto, hitSound = () => {}) {
   function drain(time) {
     if (time <= lastDrain) return;
     let elapsed = time - lastDrain;
-    for (const [start, end] of chart.breaks ?? []) {
+    for (const [start, end] of rests) {
       elapsed -= Math.max(0, Math.min(time, end) - Math.max(lastDrain, start));
     }
     lastDrain = time;

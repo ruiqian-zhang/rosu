@@ -634,16 +634,37 @@
     isolation: isolate;
     height: 100%;
   }
+  /* Frosted glass: the page's current background (menu art, the selector's
+     cover, ...) shows through, blurred and dimmed enough to keep the icons
+     readable over bright art, with a hairline edge. Only these small tiles
+     blur, never a large area. */
   header > button::after,
-  header #audio-controls::after {
+  header #audio-controls::after,
+  header #audio-controls > #mute::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -2;
-    background: #252b30e8;
+    background: rgb(20 18 26 / 0.45);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    backdrop-filter: blur(12px) saturate(1.2);
     border-radius: 8px;
     transform: skewX(var(--slant));
-    box-shadow: 0 2px 6px #0007;
+    box-shadow:
+      inset 0 0 0 1px #ffffff24,
+      0 2px 6px #0005;
+  }
+  /* Shadows on the contents only: a filter on the button itself would cut
+     its tile off from the page behind. */
+  header svg {
+    filter: drop-shadow(0 1px 2px #000a);
+  }
+  header #profile {
+    text-shadow: 0 1px 3px #000c;
+  }
+  /* The speaker only gets its own tile upright, below. */
+  header #audio-controls > #mute::after {
+    content: none;
   }
   header button::before {
     inset: 0;
@@ -927,15 +948,10 @@
     isolation: isolate;
     height: 100%;
   }
+  /* The speaker button wears the glass tile here (styled with the other
+     top-bar tiles above). */
   header #audio-controls > #mute::after {
     content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    background: #252b30e8;
-    border-radius: 8px;
-    transform: skewX(var(--slant));
-    box-shadow: 0 2px 6px #0007;
   }
   #volume-pop {
     top: calc(100% + 2px);
