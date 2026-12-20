@@ -31,7 +31,7 @@ dialog#freedom {
 }
 
 #freedom::before,
-#freedom:has(#game-panel:not([hidden]))::after {
+#freedom.turning::after {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -44,9 +44,8 @@ dialog#freedom {
   opacity: calc(1 - var(--map-dim, 0.7));
 }
 
-#freedom:has(#game-panel:not([hidden]))::after {
+#freedom.turning::after {
   inset: 0;
-  background: linear-gradient(155deg, #1036621a, #0d122350 60%, #090e1a91);
   z-index: 1;
 }
 
@@ -195,158 +194,18 @@ dialog#freedom {
   line-height: 1.15;
 }
 
+/* Only the upright phone's turn prompt uses the panel now. */
 #freedom #game-panel {
-  --space: clamp(12px, 2.6vmin, 24px);
   position: relative;
   z-index: 2;
-  width: min(700px, 94vw);
-  max-height: 94dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #53617b transparent;
-  padding: var(--space) clamp(16px, 4vmin, 38px);
-  background: linear-gradient(120deg, #4fb7fe14, transparent 45%), #101929ee;
-  border-radius: 18px;
-  border-top: 4px solid var(--ice);
-  box-shadow: 0 14px 54px #020b2080;
   text-align: center;
 }
 
-#freedom .game-kicker {
-  margin: 0;
-  color: var(--ice);
-  font-size: clamp(14px, 2vmin, 19px);
-  letter-spacing: 0.055em;
-}
-
-#freedom :where(#pause-overlay, #game-panel) h2 {
+#freedom :where(#pause-overlay) h2 {
   margin: 0.1em 0;
   font-size: clamp(27px, min(7vmin, 8vw), 58px);
   line-height: 1.07;
   text-shadow: 0 4px #17537d;
-}
-
-#freedom .game-info,
-#freedom .game-help {
-  color: #d6e3fc;
-  font:
-    500 clamp(14px, 1.9vmin, 17px) / 1.45 system-ui,
-    sans-serif;
-  margin: 0;
-}
-
-#freedom .game-help {
-  font-size: 14px;
-}
-
-#freedom .difficulties,
-#freedom .game-mods,
-#freedom .game-stats,
-#freedom .game-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-  margin-block: var(--space);
-}
-
-#freedom .difficulties {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-#freedom #game-panel button {
-  min-height: 44px;
-  border-radius: 9px;
-  padding: 8px;
-  background-color: #36445e;
-  font:
-    600 clamp(14px, 2vmin, 18px) / 1.15 Fredoka,
-    sans-serif;
-  transition:
-    filter 140ms,
-    translate 140ms;
-}
-
-#freedom #game-panel .difficulties button {
-  --accent: #73d9ff;
-  flex-direction: column;
-  align-items: start;
-  text-align: left;
-  padding: 14px 16px;
-  gap: 4px;
-  border-left: 6px solid var(--accent);
-  background: linear-gradient(
-    110deg,
-    color-mix(in srgb, var(--accent) 22%, #192237),
-    #273149
-  );
-}
-
-#freedom #game-panel .difficulties button:nth-child(2) {
-  --accent: #a5ed7a;
-}
-#freedom #game-panel .difficulties button:nth-child(3) {
-  --accent: #ffbd64;
-}
-#freedom #game-panel .difficulties button:nth-child(4) {
-  --accent: #f493ff;
-}
-
-#freedom .difficulties b {
-  font-size: 1.12em;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-#freedom .difficulties span {
-  font:
-    500 13px/1.35 system-ui,
-    sans-serif;
-}
-
-#freedom #game-panel .difficulties button[aria-pressed="true"] {
-  box-shadow:
-    inset 0 0 0 2px var(--accent),
-    0 0 18px #74cfff30;
-  background: linear-gradient(110deg, #384d73, #2b395b);
-}
-
-#freedom .difficulties [aria-pressed="true"] b::before {
-  content: "✓ ";
-}
-
-#freedom #game-panel .game-mods button[aria-pressed="true"] {
-  color: #11243b;
-  background: var(--ice);
-}
-
-#freedom .game-stats span {
-  display: grid;
-  gap: 6px;
-  font-size: clamp(12px, 1.6vmin, 16px);
-  color: #dae6ff;
-}
-
-#freedom .game-stats b {
-  color: var(--ice);
-  font: 600 clamp(18px, 4.9vw, 36px) Fredoka;
-}
-
-#freedom .game-actions {
-  grid-template-columns: repeat(auto-fit, minmax(min(78px, 28%), 1fr));
-  margin-bottom: 0;
-}
-
-#freedom #game-panel .game-actions button {
-  min-height: 50px;
-  border-radius: var(--corner);
-  transform: skew(var(--slant));
-  font-size: clamp(16px, 2.5vmin, 22px);
-}
-
-#freedom #game-panel .game-actions .primary {
-  background: linear-gradient(120deg, #ee408c, #ba207d);
-  box-shadow: inset 0 -3px #7a0c4140;
 }
 
 #freedom button:disabled {
@@ -364,7 +223,7 @@ dialog#freedom {
 /* Upright phones: turn the phone sideways to play. The map's own art sits
    behind (see #freedom::before) under a dark wash; the hint and a slab
    with the map clear the selector's Back button at the bottom. */
-#freedom:has(#game-panel.turn:not([hidden]))::after {
+#freedom.turning::after {
   background:
     radial-gradient(120% 70% at 50% 38%, #1a0f1f40, transparent 70%),
     linear-gradient(#0d0a1299, #0c0910d9 75%, #0b0810f2);
@@ -544,26 +403,4 @@ dialog#freedom {
   font: 600 12px/1.45 Comfortaa, sans-serif;
 }
 
-@media (max-width: 540px), (max-height: 600px) {
-  #freedom #game-panel {
-    --space: 10px;
-  }
-  #freedom #game-panel .difficulties button {
-    padding: 9px;
-  }
-  #freedom #game-panel .game-actions button {
-    min-height: 44px;
-  }
-}
 
-@media (max-width: 440px) {
-  #freedom .difficulties {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  #freedom .game-actions,
-  #freedom .game-mods,
-  #freedom .game-stats {
-    gap: 5px;
-  }
-}

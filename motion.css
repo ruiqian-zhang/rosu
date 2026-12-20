@@ -315,11 +315,13 @@ body.motion-off main nav {
   --i: 9;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* First page load: the intro circle swells in out of the black. The tip
-     text stays empty until the menu has opened once (screenTo fills it), so
-     this never replays when Exit returns to the intro, and hovering the
-     circle cannot restart it (nothing here is on #disc's own animation). */
-  body:not(.motion-off).collapsed:has(#menu-tip span:empty) .menu-row {
+  /* First page load: the intro circle swells in out of the black. main.js
+     marks <body> .toured the first time the menu opens (when it fills the
+     tip), so this never replays when Exit returns to the intro, and hovering
+     the circle cannot restart it (nothing here is on #disc's own animation).
+     A class, not body:has(#menu-tip span:empty), so DOM changes elsewhere
+     under <body> don't restyle the page. */
+  body:not(.motion-off):not(.toured).collapsed .menu-row {
     transform-origin: 50% 50%;
     animation: load-intro 720ms cubic-bezier(0.16, 0.85, 0.35, 1.12) 80ms
       backwards;

@@ -479,12 +479,12 @@ function panel(key) {
   aside.hidden = $("#shade").hidden = false;
   if (settings.motion && !reducedMotion.matches) {
     // Settings and Notifications are side drawers that slide in from the edge
-    // they are docked to, as is the profile on phones; every other panel drops
-    // down from beneath the top bar.
+    // they are docked to; every other panel, the profile included on phones,
+    // drops down from beneath the top bar.
     const start =
       key === "settings"
         ? "-100% 0"
-        : key === "alerts" || (key === "about" && phoneLayout.matches)
+        : key === "alerts"
           ? "100% 0"
           : "0 calc(-100% - 12px)";
     const timing = { duration: 240, easing: "ease-out", fill: "both" };
@@ -562,7 +562,7 @@ function panel(key) {
       </a>${pages.about[1]}`;
     const card = content.querySelector(".profile-card");
     refreshRanks(card);
-    rankTimer = setInterval(() => refreshRanks(card), 300000);
+    rankTimer = setInterval(() => document.hidden || refreshRanks(card), 300000);
   }
   if (key === "alerts") {
     const render = () => {
@@ -1414,6 +1414,12 @@ function enterProjects() {
         "skew(var(--slant))",
       );
     }
+    // Upright, the bottom bar is drawn by .actions::before; it rises too.
+    if (getComputedStyle($(".actions")).display === "contents")
+      entryAnimations.push($(".actions").animate(
+        { transform: ["translateY(100%)", "none"] },
+        { ...timing, pseudoElement: "::before" },
+      ));
   } else {
     move($(".actions"), "translateY(175%)");
     document.querySelectorAll(".action-tab").forEach((button, i) => {
@@ -1457,6 +1463,13 @@ function slideBack(library) {
   // the search, so they go with the list, as they came in with it.
   const across = [...library.querySelectorAll(".details, .collection")];
   if (phoneLayout.matches) across.push(...library.querySelectorAll("#mods, #random"));
+  // Upright, the bottom bar is .actions::before (.actions has no box of its
+  // own there), so it goes down with Back.
+  const barDown = phoneLayout.matches &&
+    getComputedStyle($(".actions")).display === "contents"
+    ? [$(".actions").animate({ transform: ["none", "translateY(100%)"] },
+      { ...timing, pseudoElement: "::before" })]
+    : [];
   // A display: contents box (upright phones dissolve the list column into
   // the grid) has nothing to move, so move what it holds instead.
   const boxes = el =>
@@ -1471,6 +1484,7 @@ function slideBack(library) {
   };
   returnAnimations = [
     outgoing,
+    ...barDown,
     ...across.flatMap(boxes).map(slideRight),
     ...down.filter(el => !el.hidden).map(el =>
       el.animate({ translate: [getComputedStyle(el).translate, "0 175%"] }, timing)),
@@ -1505,8 +1519,11 @@ function playMenuMusic(gesture = false) {
 }
 function screenTo(next) {
   if (next !== "projects") setSheet(false);
-  if (next === "menu" && screen !== next)
+  if (next === "menu" && screen !== next) {
     $("#menu-tip span").textContent = menuTips[tipIndex++ % menuTips.length];
+    // The intro's first-load swell (motion.css) plays only until this point.
+    document.body.classList.add("toured");
+  }
   carousel.stop();
   stopGlide();
   const leavingMenu = screen === "menu" && next === "projects";
@@ -1586,8 +1603,12 @@ $("#back").onclick = () => {
   if (game) game.close();
   else screenTo("menu");
 };
+// Left and Right step between parent rows (projects and beatmap sets) in the
+// visible, filtered list, wrapping at both ends. Holding one repeats.
+const parentKeys = ["ArrowLeft", "ArrowRight"];
 document.onkeydown = (e) => {
-  if (modal.open || document.querySelector("#freedom[open]") || e.repeat)
+  if (modal.open || document.querySelector("#freedom[open]")) return;
+  if (e.repeat && !(screen === "projects" && parentKeys.includes(e.key)))
     return;
   if (!aside.hidden) {
     if (e.key === "Escape") {
@@ -1634,6 +1655,25 @@ document.onkeydown = (e) => {
     const next = ids.indexOf(project) + (e.key === "ArrowDown" ? 1 : -1);
     if (ids[next] !== undefined) selectProject(ids[next]);
   }
+  if (
+    screen === "projects" &&
+    parentKeys.includes(e.key) &&
+    !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
+    !sheetOpen()
+  ) {
+    e.preventDefault();
+    const ids = visibleProjects();
+    if (!ids.length) return;
+    const step = e.key === "ArrowRight" ? 1 : -1;
+    const at = ids.indexOf(project);
+    const next = at < 0
+      ? (step > 0 ? 0 : ids.length - 1)
+      : (at + step + ids.length) % ids.length;
+    // A wheel glide still under way would fight the selection's scroll.
+    stopGlide();
+    // Onto a set: its remembered (or first) difficulty, as a click on its row.
+    selectProject(ids[next]);
+  }
   if (e.code === "Space" && document.activeElement === document.body) {
     e.preventDefault();
     menuSound();
@@ -1641,8 +1681,12 @@ document.onkeydown = (e) => {
     else panel("player");
   }
 };
+// Edit the text node in place: replacing it each second inserts a node under
+// <body>, which restyles ~300 elements through body-level :has() rules
+// (about 20 ms, a hitch once a second during gameplay).
+const clockText = $("time").appendChild(document.createTextNode(""));
 function clock() {
-  $("time").textContent = new Date().toLocaleTimeString("en-US", {
+  clockText.data = new Date().toLocaleTimeString("en-US", {
     hour12: !settings.hour24,
     hour: "numeric",
     minute: "2-digit",
@@ -1650,13 +1694,65 @@ function clock() {
   });
 }
 clock();
-setInterval(clock, 1000);
+// Like the rest of the page, the clock stops while the page is hidden.
+let clockTimer = setInterval(clock, 1000);
+document.addEventListener("visibilitychange", () => {
+  clearInterval(clockTimer);
+  if (document.hidden) return;
+  clock();
+  clockTimer = setInterval(clock, 1000);
+});
 apply();
 drawIcons();
 const snow = $("#snow").getContext("2d"),
   menuRing = $("#spectrum").getContext("2d"),
   projectRing = $("#project-spectrum").getContext("2d");
 const gameDialog = $("#freedom");
+// Page-wide state lives in classes on <body>, never in body-level :has()
+// rules: with those, every node inserted or [hidden] toggled anywhere under
+// <body> (each hit during play) restyled ~300 elements, 17-29 ms.
+// body.playing mirrors the game dialog's open attribute (preparation, play,
+// pause and results).
+const syncPlaying = () =>
+  document.body.classList.toggle("playing", gameDialog.open);
+new MutationObserver(syncPlaying).observe(gameDialog, {
+  attributes: true,
+  attributeFilter: ["open"],
+});
+syncPlaying();
+// body.hint-band backs the toolbar hints (style.css body::after): on while a
+// hint shows or a toolbar button is held down, where :active would match.
+{
+  const hint = $("#hint");
+  let pressed = false;
+  const band = () =>
+    document.body.classList.toggle("hint-band", !hint.hidden || pressed);
+  new MutationObserver(band).observe(hint, {
+    attributes: true,
+    attributeFilter: ["hidden"],
+  });
+  const press = (target) => {
+    if (!target.closest?.("header button")) return;
+    pressed = true;
+    band();
+  };
+  const release = () => {
+    if (!pressed) return;
+    pressed = false;
+    band();
+  };
+  $("header").addEventListener("pointerdown", (e) => {
+    if (e.button === 0) press(e.target);
+  });
+  // Space holds a focused button :active as well.
+  $("header").addEventListener("keydown", (e) => {
+    if (e.key === " " && !e.repeat) press(e.target);
+  });
+  for (const type of ["pointerup", "pointercancel", "blur"])
+    addEventListener(type, release);
+  addEventListener("keyup", (e) => e.key === " " && release());
+  band();
+}
 $("#music-disc .face").prepend($("#disc .triangles").cloneNode(true));
 const flakes = Array.from({ length: 110 }, () => [
   Math.random(),

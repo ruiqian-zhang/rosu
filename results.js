@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChartColumn,
   Trophy,
-  Folder,
   Film,
   RotateCw,
 } from "lucide";
@@ -160,7 +159,6 @@ export function showResults(root, run, [name, id], rating, map, mods, retries, s
     ["exit", "Back", ChevronLeft],
     ["rank-list", "Ranking", Trophy],
     ["extra-stats", "More statistics", ChartColumn],
-    ["picker", "Catalogue", Folder],
     known && ["replay", "Watch replay", Film],
     ["again", "Play again", RotateCw],
   ].filter(Boolean)) {

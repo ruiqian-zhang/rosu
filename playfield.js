@@ -56,6 +56,48 @@ export function createFieldSprites() {
   };
 }
 
+// Draw every sprite and stroke style once, nearly transparent, so the GPU
+// uploads textures and builds its pipelines during preparation instead of on
+// the first hit, slider follow, judgement or spinner. Each is invisible and
+// gone when the first gameplay frame clears the canvas.
+export function warmField(ctx, art, r) {
+  const scale = r / 64;
+  const sprites = [
+    ...art.heads, ...art.rings, ...art.digits, ...art.points, ...Object.values(art.labels),
+    art.ball, art.followCircle, art.arrow, art.tick, art.disc, art.meter, art.rpm, art.clear,
+    skinImage("cursor@2x.png"), skinImage("cursortrail.png"), skinImage("cursor-smoke.png"),
+  ];
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const [i, alpha] of [0.004, 0.003].entries()) {
+    ctx.globalAlpha = alpha;
+    for (const sprite of sprites) stamp(ctx, sprite, 256, 192, scale * (1 + i));
+    const path = new Path2D();
+    path.moveTo(200, 192);
+    path.lineTo(312, 192);
+    for (const [width, color] of [[2 * r, "#969696"], [1.8 * r, "#0a0a0a"]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke(path);
+    }
+    ctx.save();
+    ctx.translate(256, 192);
+    ctx.rotate(0.5);
+    stamp(ctx, art.arrow, 0, 0, scale);
+    ctx.beginPath();
+    ctx.rect(-256, 0, 512, 192);
+    ctx.clip();
+    stamp(ctx, art.meter, 0, 0, 0.5);
+    ctx.restore();
+    ctx.fillStyle = "#fff";
+    ctx.font = "600 15px Fredoka, sans-serif";
+    ctx.fillText("0123456789", 256, 192);
+  }
+  ctx.restore();
+}
+
 function head(ctx, o, r, remaining, hidden, art) {
   const scale = r / 64;
   const color = o.color % colors.length;

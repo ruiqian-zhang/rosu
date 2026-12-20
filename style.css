@@ -775,7 +775,10 @@ body::after {
   opacity: 0;
   transition: opacity 180ms ease-out;
 }
-body:not(.collapsed):has(#hint:not([hidden]), header button:active)::after {
+/* .hint-band is set from main.js while a toolbar hint shows or a toolbar
+   button is pressed. A body-level :has() here made every node inserted or
+   [hidden] toggled anywhere under <body> restyle ~300 elements. */
+body:not(.collapsed).hint-band::after {
   opacity: 1;
 }
 header button[aria-expanded="true"]::before {
@@ -1460,17 +1463,11 @@ time {
 #hint:is(.left-hint, .right-hint) span {
   font-size: 16px;
 }
+/* No CSS fade on the shade: panels fade it in from script, in step with
+   their slide. (This was "#shade:has(+ aside)", which always matched, since
+   the panel always follows the shade.) */
 #shade {
-  animation: dim 0.24s;
-}
-/* Panels fade the shade in from script, in step with their slide. */
-#shade:has(+ aside) {
   animation: none;
-}
-@keyframes dim {
-  from {
-    opacity: 0;
-  }
 }
 aside[data-key="alerts"] {
   width: min(100vw, clamp(340px, 23.5vw, 520px));
@@ -1910,8 +1907,9 @@ aside[data-key="settings"] .quick {
 @keyframes chart-rise {
   to { transform: translateY(-180px) }
 }
-body:has(#freedom[open]) #library .chart-pattern::before,
-body:has(#freedom[open]) #library .triangles path {
+/* body.playing mirrors #freedom[open] (set from main.js), not :has(). */
+body.playing #library .chart-pattern::before,
+body.playing #library .triangles path {
   animation-play-state: paused;
 }
 .chart-list button:before {

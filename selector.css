@@ -224,9 +224,12 @@
 @media (max-width: 900px) and (orientation: landscape) {
   #rank-tools:not([hidden]) { font-size: 10px; gap: .4em }
 }
-/* Projects have no Ranking tab. */
-#library #more-tab[hidden] {
+/* Projects have no tabs: their details sit straight under the summary. */
+#library .transport[hidden] {
   display: none !important;
+}
+#library .transport[hidden] + #preview {
+  margin-top: 6px;
 }
 #library #preview {
   position: relative;
@@ -376,6 +379,10 @@
   }
   #library.sheet-open .details .transport {
     margin-right: 10px;
+  }
+  /* The sheet's own padding already spaces a project's details. */
+  #library.sheet-open .transport[hidden] + #preview {
+    margin-top: 0;
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {

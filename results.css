@@ -255,22 +255,26 @@
   width: 17vw;
   margin-right: 2vw;
 }
-.result-actions button:nth-child(n + 2):nth-child(-n + 4) {
+.result-actions button:is([data-action="rank-list"], [data-action="extra-stats"]) {
   height: 9vh;
   border-bottom: 1vh solid #62c9ff;
 }
-.result-actions button:nth-child(n + 2):nth-child(-n + 4) span {
+.result-actions button:is([data-action="rank-list"], [data-action="extra-stats"]) span {
   flex-direction: column;
   gap: 0.4vh;
 }
-.result-actions button:nth-child(2) {
+.result-actions button[data-action="rank-list"] {
   border-color: #9de967 !important;
 }
 .result-actions button[aria-pressed="true"] {
   background: #63828b;
 }
-.result-actions button:nth-child(5) {
+/* Watch replay (when there is one) and Play again sit at the right. */
+.result-actions button[data-action="replay"],
+.result-actions button[data-action="extra-stats"] + [data-action="again"] {
   margin-left: auto;
+}
+.result-actions button[data-action="replay"] {
   background: #81be2c;
 }
 .result-actions button:last-child {

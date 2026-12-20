@@ -1,10 +1,28 @@
 import hitUrl from "./osu-hit-sound.mp3";
 import { level } from "./mixer.js";
 
-let context, sample, decodedHit;
+let context, sample, decodedHit, held = false, unlocked = false;
+export const soundContext = () => context;
+// Whether the context has ever run (after the visitor's first gesture).
+export const soundsUnlocked = () => unlocked;
+// While the page is away (lifecycle.js) nothing resumes the context or
+// queues cues: sources started on a suspended context would all play at once
+// when it resumes.
+export function holdSounds(on) {
+  held = on;
+}
 function prepareSounds() {
   if (!window.AudioContext) return;
-  context ??= new AudioContext();
+  if (!context) {
+    context = new AudioContext();
+    unlocked = context.state === "running";
+    context.addEventListener("statechange", () => {
+      if (context.state === "running") unlocked = true;
+    });
+    // A context made while the page is away (after a reload that kept the
+    // visitor's activation) may start running; keep it quiet until return.
+    if (held) context.suspend().catch(() => {});
+  }
   sample ??= fetch(hitUrl)
     .then((response) => response.arrayBuffer())
     .then((bytes) => context.decodeAudioData(bytes))
@@ -17,6 +35,7 @@ function prepareSounds() {
 
 export function unlockSounds() {
   prepareSounds();
+  if (held) return context;
   if (context?.state === "suspended" || context?.state === "interrupted")
     context.resume().catch(() => {});
   return context;
@@ -32,7 +51,7 @@ function ready(key, interval) {
 }
 
 function tap(rate, amount) {
-  if (!decodedHit) return;
+  if (!decodedHit || held) return;
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = decodedHit;
@@ -79,7 +98,7 @@ const cues = {
 
 export function uiCue(name, value = 0) {
   const effects = level(2);
-  if (!effects) return;
+  if (!effects || held) return;
   // Wheel input may arrive before the browser allows audio. Don't queue
   // a burst of ticks to play on the visitor's first click.
   if (

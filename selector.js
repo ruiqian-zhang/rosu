@@ -54,7 +54,7 @@ async function density(element, path, duration) {
 }
 
 // The tab picked on a beatmap (Details or Ranking) carries over to the next
-// beatmap for the session. Projects only show Details but leave it alone.
+// beatmap for the session. Projects have no tabs and leave it alone.
 let ranking = false;
 // Measure both tabs only when their layout changes. The shared underline can
 // then reverse mid-slide without any per-click measurement or rounded widths.
@@ -145,6 +145,8 @@ export function renderDetails(entry, map, mods) {
   const [month] = entry.tag.split(" · ");
   const primary = $("#info-tab"),
     secondary = $("#more-tab");
+  // Projects show their details directly; only beatmaps get the tab bar.
+  $("#library .transport").hidden = !map;
   let scores = [];
   if (map) {
     try {
@@ -163,9 +165,6 @@ export function renderDetails(entry, map, mods) {
     }
     if (secondary.onclick === showRanking && ranking) display(true);
   }
-  // Projects only have Details; beatmap difficulties add a Ranking tab.
-  secondary.textContent = "Ranking";
-  secondary.hidden = !map;
   if (map) {
     meta([
       [Layers, map[2].toLocaleString("en-US") + " objects"],
@@ -280,7 +279,7 @@ export function renderDetails(entry, map, mods) {
     display(true);
   };
   primary.onclick = () => {
-    if (map) ranking = false;
+    ranking = false;
     display(false);
   };
   function showRanking() {

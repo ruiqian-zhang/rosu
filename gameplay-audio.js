@@ -1,4 +1,5 @@
 import { level } from "./mixer.js";
+import { onPageLifecycle, pageAway } from "./lifecycle.js";
 
 const assets = "/btmc/";
 const actions = { resume: "continue", retry: "retry", exit: "back" };
@@ -14,7 +15,8 @@ let context, previousBreak, sectionSound, stream, streamGain, ready;
 
 function play(file, volume) {
   const buffer = buffers.get(file);
-  if (!buffer || !volume) return;
+  // A suspended context would play queued sources together on its return.
+  if (!buffer || !volume || pageAway()) return;
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = buffer;
@@ -47,24 +49,44 @@ function init(audioContext, overlay) {
   document.querySelector("#volume").addEventListener("input", () => {
     if (streamGain) streamGain.gain.value = level(1);
   });
-  document.addEventListener("visibilitychange", () => {
-    if (!stream?.loop) return;
-    if (document.hidden) stream.pause();
-    else stream.play().catch(() => {});
-  });
   return ready;
 }
 
-function hit({ flags = 0, bank = 1, volume = 1, bonus } = {}) {
-  const gain = level(3) * 0.56 * volume;
+// The skin's twelve <bank>-<sample> files. BTMC's others are byte-identical
+// copies of these four recordings, so each name maps to the copy we ship.
+const skinFile = {
+  "normal-hitnormal": "normal-hitnormal.mp3",
+  "soft-hitnormal": "normal-hitnormal.mp3",
+  "drum-hitnormal": "normal-hitnormal.mp3",
+  "normal-hitwhistle": "normal-hitfinish.mp3",
+  "soft-hitwhistle": "normal-hitfinish.mp3",
+  "drum-hitwhistle": "normal-hitfinish.mp3",
+  "normal-hitfinish": "normal-hitfinish.mp3",
+  "soft-hitfinish": "soft-hitfinish.mp3",
+  "drum-hitfinish": "normal-hitfinish.mp3",
+  "normal-hitclap": "normal-hitclap.wav",
+  "soft-hitclap": "normal-hitfinish.mp3",
+  "drum-hitclap": "normal-hitfinish.mp3",
+};
+const bankNames = [, "normal", "soft", "drum"];
+
+// As osu!lazer plays a hit (ConvertHitObjectParser.convertSoundType): the
+// hitnormal always (layered under additions, as the skin doesn't turn that
+// off), then each requested addition as its own sample from the addition
+// bank, all at the object's sample volume. Additions that share a recording
+// stack, as they do in osu!. The hitnormal's own bank isn't resolved by
+// chart.js; every bank's hitnormal is the same recording.
+function hit({ flags = 0, bank = 1, normalBank = bank, volume = 1, bonus } = {}) {
+  // The original samples: only the mixer level and the chart's sample
+  // volume scale them.
+  const gain = level(3) * volume;
   if (bonus) return play("spinnerbonus.wav", gain);
-  play("normal-hitnormal.mp3", gain);
-  // BTMC ships identical whistle, standard finish and non-normal clap files.
-  // Layer a shared recording only once when multiple flags request it.
-  if (flags & 2 || (flags & 4 && bank !== 2) || (flags & 8 && bank !== 1))
-    play("normal-hitfinish.mp3", gain);
-  if (flags & 4 && bank === 2) play("soft-hitfinish.mp3", gain);
-  if (flags & 8 && bank === 1) play("normal-hitclap.wav", gain);
+  const sample = (set, name) =>
+    play(skinFile[(bankNames[set] ?? "normal") + "-" + name], gain);
+  sample(normalBank, "hitnormal");
+  if (flags & 4) sample(bank, "hitfinish");
+  if (flags & 2) sample(bank, "hitwhistle");
+  if (flags & 8) sample(bank, "hitclap");
 }
 
 // Stream the long pause and applause tracks instead of keeping minutes of
@@ -79,8 +101,14 @@ function music(file, loop) {
   streamGain.gain.value = level(1);
   stream.loop = loop;
   stream.src = assets + file;
-  if (!document.hidden) stream.play().catch(() => {});
+  if (!pageAway()) stream.play().catch(() => {});
 }
+// The pause screen's music stops while the page is away and comes back with
+// the visitor (gameplay itself stays paused). Applause doesn't restart.
+onPageLifecycle(
+  () => stream?.pause(),
+  () => stream?.loop && stream.play().catch(() => {}),
+);
 
 function section(rest, health) {
   if (rest === previousBreak) return;

@@ -5,10 +5,13 @@ const levels = channels.map((name) =>
 );
 // Cap the quadratic curve at the former 50% setting, preserving channel balance.
 const maxGain = 0.5 ** 2;
-// Effects and the hitsound play through Web Audio gain nodes, so they can sit
-// above the music, which is capped by the media element's volume of 1.
+// Interface effects play through Web Audio gain nodes, so they can sit above
+// the music, which is capped by the media element's volume of 1.
 const cueGain = (dB) => 2 * 10 ** (dB / 20); // Relative to the original 2× gain.
-const boost = [1, 1, cueGain(9), cueGain(6)];
+// Hitsounds get no boost: as in osu!, a hit sample plays at master × its
+// slider × the chart's sample volume against music at master × its slider,
+// through the same master curve and cap.
+const boost = [1, 1, cueGain(9), 1];
 export const level = (i) =>
   maxGain * (Number(master.value) / 100) ** 2 * (levels[i] / 100) * boost[i];
 const mixer = document.createElement("div");

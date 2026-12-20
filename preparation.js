@@ -23,6 +23,7 @@ export function createPreparation(game) {
       <div class="prep-cover"></div>
       <div class="prep-difficulty"></div><b class="prep-stars"></b>
       <dl><dt>Mapper</dt><dd></dd><dt>Tempo</dt><dd></dd></dl>
+      <p class="prep-wait" role="status"><i aria-hidden="true"></i><span>Loading</span></p>
     </div>
     <div class="prep-settings">
       <section><h3>Visual settings</h3>
@@ -76,11 +77,14 @@ export function createPreparation(game) {
     // Finish outstanding selector entrances on a quick double-click.
     for (const element of [bar, ...bar.children])
       for (const animation of element.getAnimations()) animation.cancel();
-    screen.classList.remove("leaving");
+    screen.classList.remove("leaving", "waiting");
     screen.classList.add("loading");
     // Carry the decoded cover and any in-progress selection fade into the
     // modal. Keep it below the rotation prompt and loading controls.
+    // Classes on the player, not :has(), keep restyles local during play.
     game.prepend(backdrop);
+    game.classList.add("prep-backdrop");
+    game.classList.remove("prep-leaving");
     screen.append(bar);
     screen.hidden = false;
     for (const button of bar.children) {
@@ -208,12 +212,16 @@ export function createPreparation(game) {
     interact = null;
     release();
     if (backdrop.parentElement === game) library.prepend(backdrop);
+    game.classList.remove("prep-backdrop", "prep-leaving");
+    screen.classList.remove("waiting");
     if (bar.parentElement === screen) {
       library.insertBefore(bar, next);
       for (const button of bar.children) button.inert = false;
     }
     screen.hidden = true;
     skip.hidden = true;
+    // freedom.js hides Skip with an inline style during play.
+    skip.style.display = "";
   }
   function returnToSelector() {
     const stayed = bar.parentElement === screen && !screen.classList.contains("leaving");
@@ -239,7 +247,13 @@ export function createPreparation(game) {
     restored = false;
   });
   return {
-    mountBar, show, leave: () => screen.classList.add("leaving"), hide, skip,
+    mountBar, show, hide, skip,
+    leave() {
+      screen.classList.add("leaving");
+      game.classList.add("prep-leaving");
+    },
+    // Everything the run needs is still loading when it should start.
+    waiting: (on) => screen.classList.toggle("waiting", on),
     lockedDown, lockedMove, lockedUp, lockedWheel,
   };
 }

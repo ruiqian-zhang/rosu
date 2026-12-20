@@ -43,8 +43,16 @@
 .rank-row:disabled {
   cursor: progress;
 }
-.rank-row > :not(.rank-portrait) {
+.rank-row > :not(.rank-portrait, .rank-stats),
+.rank-stats > * {
   transform: skewX(var(--upright));
+}
+/* The stats are separate grid columns until a phone stacks them in one line. */
+.rank-stats {
+  display: contents;
+}
+.rank-mods {
+  display: none;
 }
 .rank-number,
 .rank-grade {
@@ -63,7 +71,7 @@
 .rank-player {
   padding-left: 1em;
 }
-.rank-player > span {
+.rank-player > .rank-from {
   display: flex;
   align-items: center;
   gap: 0.45em;
@@ -172,6 +180,124 @@
     }
     .rank-score {
       grid-column: 2 / 4;
+    }
+  }
+}
+
+/* Upright phones: two lines, so every field keeps its label. The player and
+   score lead; max combo, accuracy and mods sit underneath, beside the grade. */
+@media (max-width: 760px) and (orientation: portrait) {
+  @container (max-width: 505px) {
+    #preview .rank-row {
+      --height: 46px;
+      --grade-width: 2.4rem;
+      grid-template-columns: 2.4em var(--height) minmax(0, 1fr) auto var(--grade-width);
+      grid-template-rows: auto auto;
+      align-content: center;
+      row-gap: 6px;
+      height: auto;
+      min-height: 72px;
+      padding: 10px 0;
+      font-size: 13px;
+      background:
+        var(--medal-shine, none) right center / var(--grade-width) 100% no-repeat,
+        linear-gradient(90deg, #20262bdb 78%, var(--grade-color, #b5b8c1));
+    }
+    #preview .rank-row > * {
+      grid-row: auto;
+      grid-column: auto;
+    }
+    #preview .rank-number {
+      grid-area: 1 / 1 / 3 / 2;
+      font-size: 1.05em;
+    }
+    #preview .rank-portrait {
+      grid-area: 1 / 2 / 3 / 3;
+      display: block;
+      align-self: center;
+      height: var(--height);
+      border-radius: 10px;
+    }
+    #preview .rank-player {
+      grid-area: 1 / 3;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 0 0 0 12px;
+      white-space: nowrap;
+    }
+    #preview .rank-from {
+      display: contents;
+    }
+    #preview .rank-player img {
+      order: -2;
+      flex: none;
+      width: 20px;
+    }
+    #preview .rank-name {
+      order: -1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 1.1em;
+    }
+    #preview .rank-age {
+      font-size: 0.85em;
+      color: #9fb2bd;
+    }
+    #preview .rank-score {
+      grid-area: 1 / 4;
+      align-self: center;
+      padding: 0 10px 0 8px;
+      font-size: 1.3em;
+      line-height: 1.1;
+    }
+    #preview .rank-stats {
+      grid-area: 2 / 3 / 3 / 5;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding: 0 10px 0 12px;
+    }
+    #preview .rank-value {
+      display: block;
+      grid-row: auto;
+      min-width: 0;
+      padding: 0;
+      overflow-wrap: anywhere;
+      text-align: left;
+      font-size: 0.95em;
+      line-height: 1.2;
+    }
+    #preview .rank-value > span {
+      position: static;
+      clip-path: none;
+      margin-bottom: 2px;
+      font-size: 0.75em;
+      letter-spacing: 0.02em;
+      color: #9fb2bd;
+      white-space: nowrap;
+    }
+    #preview .rank-grade {
+      grid-area: 1 / 5 / 3 / 6;
+      align-self: center;
+      font-size: 1.15em;
+    }
+  }
+}
+
+/* The narrowest phones drop the avatar to keep the stats readable. */
+@media (max-width: 350px) and (orientation: portrait) {
+  @container (max-width: 505px) {
+    #preview .rank-row {
+      grid-template-columns: 2.2em 0 minmax(0, 1fr) auto var(--grade-width);
+    }
+    #preview .rank-portrait {
+      display: none;
+    }
+    #preview .rank-player,
+    #preview .rank-stats {
+      padding-left: 4px;
     }
   }
 }

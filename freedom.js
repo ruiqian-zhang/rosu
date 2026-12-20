@@ -19,7 +19,7 @@ let activeMods;
 import { unzipSync, strFromU8 } from "fflate";
 import { parseChart } from "./chart.js";
 import { createRun } from "./judgement.js";
-import { createFieldSprites, drawField } from "./playfield.js";
+import { createFieldSprites, drawField, warmField } from "./playfield.js";
 import { showResults, exitResults } from "./results.js";
 import { createPreparation } from "./preparation.js";
 import { saveReplay, loadReplay, pruneReplays, packFrames, unpackFrames, scoreReplay } from "./replays.js";
@@ -34,7 +34,7 @@ game.innerHTML = `<canvas id="field"></canvas>
 <progress id="song-progress" max="1" value="0" aria-label="Song progress"></progress>
 <div id="game-message"></div><img id="section-result" hidden alt="">
 <button id="touch-pause" aria-label="Pause"><i></i><i></i></button></div>
-<div id="game-panel"></div>
+<div id="game-panel" hidden></div>
 <div id="results" hidden></div>
 <div id="pause-overlay" hidden>
 <h2>paused</h2>
@@ -63,6 +63,15 @@ const health = $("#health");
 const scoreLabel = $("#score"), comboLabel = $("#combo"), accuracyLabel = $("#accuracy");
 const message = $("#game-message"), progress = $("#song-progress");
 const sectionResult = $("#section-result");
+// Adding or removing nodes, or toggling [hidden], anywhere under <body>
+// invalidates the page's body-level :has() rules and restyles ~300 elements
+// (17-29 ms, two to four dropped frames at 144 Hz). During play, change only
+// text node data, src and inline styles, which those rules don't depend on.
+sectionResult.hidden = false;
+sectionResult.style.display = "none";
+message.append("");
+const skipShown = () => !skip.hidden && skip.style.display !== "none";
+const hideSkip = () => (skip.style.display = "none");
 const results = $("#results");
 const preparation = createPreparation(game);
 const { skip } = preparation;
@@ -201,20 +210,6 @@ let choice = 0,
   serial = 0;
 // Only FREEDOM DiVE has the development-only local archive import.
 const local = beatmaps[0];
-const file = document.createElement("input");
-file.type = "file";
-file.accept = ".osz";
-file.hidden = true;
-game.append(file);
-function requestMap(error = "") {
-  state = "import";
-  showPanel(
-    "FREEDOM DiVE↓",
-    error || "Open FrenZ396’s beatmap set 1074758.",
-    '<p class="game-help">Choose the .osz file on your device. It stays in this browser tab.</p><a style="color:var(--ice)" href="https://osu.ppy.sh/beatmapsets/1074758" target="_blank" rel="noopener">Get the beatmap ↗</a>',
-    action("exit", "Back") + action("import", "Choose .osz", true),
-  );
-}
 async function loadMap(blob) {
   const id = serial;
   try {
@@ -241,21 +236,11 @@ async function loadMap(blob) {
         ),
       ),
     };
-    if (game.open) {
-      if (map !== local) return;
-      picker();
-    }
+    // Runs that are already loading keep the bundled chart and song.
   } catch {
-    if (id === serial && game.open)
-      requestMap(
-        "This player needs the original FREEDOM DiVE↓ archive (1074758).",
-      );
+    console.warn("The local FREEDOM DiVE↓ archive isn't the original set 1074758; using the bundled charts.");
   }
 }
-file.onchange = () => {
-  if (file.files.length) loadMap(file.files[0]);
-  file.value = "";
-};
 const pointer = { x: 256, y: 192 },
   held = new Set(),
   ink = [];
@@ -265,25 +250,6 @@ let drawing = false,
   sprites,
   ox,
   oy;
-const keyName = (code) => code.replace(/^(Key|Digit)/, "");
-const fmt = (n) => n.toLocaleString("en-US");
-const action = (id, text, primary = false) =>
-  '<button data-action="' +
-  id +
-  '" class="' +
-  (primary ? "primary" : "") +
-  '">' +
-  text +
-  "</button>";
-const metadata = () =>
-  [
-    map.difficulties[choice][0],
-    speed + "×",
-    hidden ? "Hidden" : "",
-    auto ? "Autoplay" : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
 // Firefox advances media currentTime in ~40 ms steps, which made notes move in
 // jumps and judged taps late. Between updates, extrapolate on the frame clock
 // and ease toward each new reading, never letting gameplay time run backwards.
@@ -333,7 +299,7 @@ function songTime() {
 function stop() {
   prepCursor.hidden = true;
   gameAudio.stop();
-  sectionResult.hidden = true;
+  sectionResult.style.display = "none";
   cursorTrail.length = 0;
   clearTimeout(transitionTimer);
   preparation.hide();
@@ -367,6 +333,7 @@ function showTurn() {
   hud.hidden = true;
   panel.hidden = false;
   panel.className = "turn";
+  game.classList.add("turning");
   const [label] = map.difficulties[choice];
   const chips = [speed !== 1 && speed + "×", hidden && "Hidden"]
     .filter(Boolean)
@@ -384,69 +351,29 @@ ${auto ? '<span class="turn-auto">' + botIcon + "Autoplay</span>" : ""}
 <small>Mapped by ${map.creator}</small></div></div>`;
   panel.scrollTop = 0;
 }
-function showPanel(title, info, body, actions) {
-  game.style.setProperty("--map-dim", 0.28);
-  game.style.setProperty("--map-blur", "0px");
-  hud.hidden = true;
-  panel.hidden = false;
-  panel.className = "";
-  panel.innerHTML =
-    '<p class="game-kicker">' +
-    map.artist +
-    " · mapped by " +
-    map.creator +
-    "</p><h2>" +
-    title +
-    '</h2><p class="game-info">' +
-    info +
-    "</p>" +
-    body +
-    '<div class="game-actions">' +
-    actions +
-    "</div>";
-  panel.scrollTop = 0;
-  panel.querySelector(".primary")?.focus({ preventScroll: true });
+function hidePanel() {
+  if (!panel.hidden) panel.hidden = true;
+  game.classList.remove("turning");
 }
-function picker(error = "") {
+// Load errors use the pause screen's layout: a short message with Retry and
+// Back (Quit), never the old start panel.
+let retryLoad;
+function showError(text, retry) {
   stop();
-  state = "picker";
+  state = "error";
+  retryLoad = retry;
+  hidePanel();
+  hud.hidden = true;
   ctx.resetTransform();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  showPanel(
-    map.title,
-    error ||
-      map.bpm + " BPM · " + Math.floor(map.duration / 60) + " min " + (map.duration % 60) + " sec" +
-      (activeMods.nf ? " · No Fail" : ""),
-    '<div class="difficulties">' +
-      map.difficulties
-        .map(
-          ([label, , count, ar], i) =>
-            '<button data-diff="' +
-            i +
-            '" aria-pressed="' +
-            (choice === i) +
-            '"><b>' +
-            label +
-            "</b><span>" +
-            fmt(count) +
-            " objects · AR " +
-            ar +
-            "</span></button>",
-        )
-        .join("") +
-      "</div>" +
-      '<p class="game-help">Aim and tap ' +
-      keyName(settings.kb1) +
-      " / " +
-      keyName(settings.kb2) +
-      (settings.disableMouse ? "" : " or either mouse button") +
-      (settings.disableTouch ? "" : ", or tap the screen") +
-      ". Hold and follow sliders. Spin around the center. Hold " +
-      keyName(settings.draw) +
-      " to draw. Esc pauses.</p>",
-    action("exit", "Back") +
-      action("play", activeMods.watch ? "Watch" : "Play", true),
-  );
+  game.style.setProperty("--map-dim", 0.45);
+  game.style.setProperty("--map-blur", "5px");
+  overlay.classList.add("failed");
+  overlay.querySelector("h2").textContent = "error";
+  overlay.querySelector("[data-action=resume]").hidden = true;
+  $("#pause-details").textContent = text;
+  overlay.hidden = false;
+  overlay.querySelector("[data-action=retry]").focus({ preventScroll: true });
 }
 let preload;
 function prepareMap() {
@@ -501,6 +428,7 @@ const sideways = () =>
     upright.addEventListener("change", turned);
   });
 export const previewPaused = () => preview.paused;
+export const previewPlaying = () => previewActive && !preview.paused;
 export const previewProgress = () =>
   preview.duration && preview.dataset.set === map.key ? preview.currentTime / preview.duration : 0;
 export function seekPreview(fraction) {
@@ -689,6 +617,7 @@ export function setBeatmap(set) {
   syncBeat();
 }
 export function openBeatmap(prefs, set, index, mods, stars) {
+  opening++; // Drops a ranking entry that is still loading.
   forceLandscape();
   setBeatmap(set);
   rating = stars;
@@ -709,7 +638,9 @@ const noMods = { nf: false, speed: 1, hidden: false, watch: false, easy: false, 
 // reproduces the original score exactly, then show its results. Watch replay
 // plays the same inputs back. A score ranked before replays were saved shows
 // only what its ranking entry kept.
+let opening = 0;
 export async function openRecord(prefs, set, index, stars, entry) {
+  const request = ++opening;
   const id = set.difficulties[index][1],
     time = entry.time;
   let saved;
@@ -717,6 +648,14 @@ export async function openRecord(prefs, set, index, stars, entry) {
     if (entry.replay) saved = await loadReplay(id, time);
   } catch {}
   saved ??= { mods: entry.mods ?? { ...noMods }, retries: null, entry };
+  // Load before the player opens: the selector stays until the results are
+  // ready, so there is no loading screen to cancel.
+  let data;
+  try {
+    data = await (set.media ? set.media.charts[index] : bundledCharts[set.difficulties[index][10]]());
+  } catch {}
+  // A newer request, or a map started meanwhile, wins.
+  if (request !== opening || (game.open && state !== "error")) return true;
   setBeatmap(set);
   rating = stars;
   previewMap(false, true);
@@ -727,26 +666,21 @@ export async function openRecord(prefs, set, index, stars, entry) {
   retries = saved.retries ?? 0;
   choice = index;
   settings = prefs;
-  game.showModal();
+  if (!game.open) game.showModal();
   stop();
-  state = "loading";
-  const request = serial;
-  showPanel(map.title, "Loading " + metadata(), "", action("picker", "Cancel"));
   try {
-    const data = await chartData();
-    if (request !== serial) return true;
     chart = parseChart(data, activeMods);
     if (saved.frames) {
       frames = unpackFrames(saved.frames);
       run = scoreReplay(chart, frames);
     } else run = { objects: chart.objects, stats: null };
   } catch {
-    if (request === serial) picker("Could not load this replay.");
+    showError("Could not load this replay.", () => openRecord(prefs, set, index, stars, entry));
     return true;
   }
   replay = true;
   state = "results";
-  panel.hidden = true;
+  hidePanel();
   hud.hidden = true;
   ctx.resetTransform();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -797,6 +731,10 @@ window.addEventListener("resize", () => {
 const chartData = () =>
   map.media ? map.media.charts[choice] : bundledCharts[map.difficulties[choice][10]]();
 
+// Preparation opens straight away and the chart, skin and samples load
+// behind it. Should it want to start first, it shows a small loading
+// indicator and starts once everything is ready.
+let loaded = false, startWhenLoaded = null;
 function prepareRun() {
   state = "preparing";
   const id = serial;
@@ -805,11 +743,18 @@ function prepareRun() {
     if (id !== serial || state !== "preparing") return;
     dragging = held;
     clearTimeout(transitionTimer);
+    startWhenLoaded = null;
+    preparation.waiting(false);
     if (!held) transitionTimer = setTimeout(leave, 2000);
   }
   function leave() {
     if (!game.open || id !== serial) return;
     if (upright.matches || document.hidden) return onInteract();
+    if (!loaded) {
+      startWhenLoaded = leave;
+      return preparation.waiting(true);
+    }
+    preparation.waiting(false);
     state = "starting";
     applyBackground();
     preparation.leave();
@@ -834,7 +779,10 @@ async function start(watch, playback = false, fromSelector = false) {
   auto = watch;
   state = "loading";
   const id = serial;
-  panel.hidden = hud.hidden = true;
+  loaded = false;
+  startWhenLoaded = null;
+  hidePanel();
+  hud.hidden = true;
   preparation.mountBar(fromSelector);
   canvas.style.cursor = "";
   pointer.x = 256;
@@ -854,19 +802,26 @@ async function start(watch, playback = false, fromSelector = false) {
     // Prime the media element in the original gesture before the countdown.
     audio.play().catch(() => {});
     audio.pause();
-    // The selector's Back button is already available during loading.
-    // Upright, ask for landscape straight away; the chart loads meanwhile.
+    // The selector's Back button is available throughout. Upright, ask for
+    // landscape straight away; the chart loads meanwhile.
     if (upright.matches) showTurn();
-    else
-      transitionTimer = setTimeout(() => {
-        showPanel(map.title, "Loading " + metadata(), "", "");
-      }, 300);
+    else prepareRun();
     const [data] = await Promise.all([chartData(), loadSkin(), soundReady]);
     if (!game.open || id !== serial) return;
-    clearTimeout(transitionTimer);
     sprites = createFieldSprites();
     chart = parseChart(data, activeMods);
     run = createRun(chart, auto, gameAudio.hit);
+    // Create every HUD digit before play, so a hit only edits text and src
+    // and never inserts nodes (see sectionResult above).
+    const digits = String(chart.objects.length).length;
+    for (const [label, longest, initial] of [
+      [scoreLabel, "0".repeat(9), "00000000"],
+      [comboLabel, "0".repeat(digits) + "×", "0×"],
+      [accuracyLabel, "100.00%", "100.00%"],
+    ]) {
+      updateSkinLabel(label, longest);
+      updateSkinLabel(label, initial);
+    }
     // Preserve a full approach even for songs that start on the first note.
     const intro = chart.objects[0].time - Math.max(chart.approach + 150, 1200 * speed);
     leadIn = Math.max(0, -intro / speed);
@@ -875,18 +830,30 @@ async function start(watch, playback = false, fromSelector = false) {
     audio.currentTime = 0;
     audio.playbackRate = speed;
     audio.preservesPitch = !activeMods.pitch;
-    if (upright.matches) {
-      if (!panel.classList.contains("turn") || panel.hidden) showTurn();
+    if (state === "loading" && upright.matches) {
+      if (panel.hidden) showTurn();
       await sideways();
       if (!game.open || id !== serial) return;
       resize();
     }
-    panel.hidden = true;
-    prepareRun();
+    warm();
+    loaded = true;
+    if (state === "loading") {
+      hidePanel();
+      prepareRun();
+    } else startWhenLoaded?.();
   } catch (error) {
     console.error(error);
-    if (id === serial) picker("Could not load the chart or skin. Try again.");
+    if (id === serial && game.open)
+      showError("Could not load the chart or skin.", () => start(auto, replay));
   }
+}
+// Preparation is the warm-up for the first hit: draw every field sprite
+// once on the gameplay canvas, so textures and GPU pipelines exist before play.
+function warm() {
+  ctx.setTransform(scale * ratio, 0, 0, scale * ratio, ox * ratio, oy * ratio);
+  warmField(ctx, sprites, chart.radius);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 function applyBackground() {
   game.style.setProperty("--map-dim", settings.dim / 100);
@@ -930,7 +897,7 @@ function resume() {
   hud.inert = false;
   audio.volume = level(1);
   state = "playing";
-  panel.hidden = true;
+  hidePanel();
   hud.hidden = false;
   canvas.style.cursor = auto || replay ? "" : "none";
   prepCursor.hidden = true;
@@ -943,12 +910,12 @@ function resume() {
 function playSong() {
   const id = serial;
   audio.play().catch(() => {
-    if (id === serial) picker("Audio could not start. Try Play again.");
+    if (id === serial) showError("Audio could not start.", () => start(auto, replay));
   });
 }
 function skipIntro() {
-  if (state !== "playing" || skip.hidden) return;
-  skip.hidden = true;
+  if (state !== "playing" || !skipShown()) return;
+  hideSkip();
   game.focus({ preventScroll: true });
   if (songTime() >= skipTo) return;
   audio.currentTime = skipTo / 1000;
@@ -1041,7 +1008,10 @@ function showResultsScreen() {
   results.querySelector("[data-action=again]").focus({ preventScroll: true });
 }
 function updateLabel(node, value) {
-  if (node.textContent !== value) node.textContent = value;
+  const text = node.firstChild;
+  if (text?.nodeType === Node.TEXT_NODE && !text.nextSibling) {
+    if (text.data !== value) text.data = value;
+  } else if (node.textContent !== value) node.textContent = value;
 }
 function render() {
   if (state !== "playing") return;
@@ -1052,9 +1022,14 @@ function render() {
   const time = songTime();
   if (startupTaps.length && time > 0) flushStartupTaps(time);
   if (skipTo) {
-    skip.hidden = time >= skipTo;
-    if (skip.hidden) skipTo = 0;
-    else skip.style.setProperty("--remaining", 1 - time / skipTo);
+    if (time >= skipTo) {
+      hideSkip();
+      skipTo = 0;
+    } else {
+      // Revealed once on the first frame of play, alongside the HUD.
+      if (skip.hidden) skip.hidden = false;
+      skip.style.setProperty("--remaining", 1 - time / skipTo);
+    }
   }
   if (replay && !auto) {
     while (frameIndex < frames.length && frames[frameIndex][0] <= time) {
@@ -1085,8 +1060,8 @@ function render() {
   if (finished || audio.ended) {
     // Freeze scoring and keep the final HUD and music tail through the outro.
     state = "finishing";
-    skip.hidden = true;
-    message.textContent = "";
+    hideSkip();
+    updateLabel(message, "");
     const ended = performance.now();
     function outro() {
       paint(time + (performance.now() - ended) * speed);
@@ -1099,10 +1074,11 @@ function render() {
   const rest = chart.breaks.find(([start, end]) => start <= time && time < end);
   gameAudio.section(rest, hp);
   const showSection = rest && rest[1] - rest[0] >= 2000 && time < rest[0] + 1100;
-  if (showSection && sectionResult.hidden) {
+  const sectionHidden = sectionResult.style.display === "none";
+  if (showSection && sectionHidden) {
     sectionResult.src = skinImage(hp >= 50 ? "section-pass@2x.png" : "section-fail@2x.png").src;
-    sectionResult.hidden = false;
-  } else if (!showSection && !sectionResult.hidden) sectionResult.hidden = true;
+    sectionResult.style.display = "";
+  } else if (!showSection && !sectionHidden) sectionResult.style.display = "none";
   updateLabel(message,
     showSection ? "" : rest ? "Break · " + Math.ceil((rest[1] - time) / 1000) + "s"
       : auto && time < chart.objects[0].time - chart.approach ? "Autoplay" : "");
@@ -1112,7 +1088,7 @@ function paint(time) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(scale * ratio, 0, 0, scale * ratio, ox * ratio, oy * ratio);
-  const nativeCursor = state === "resuming" || (overSkip && !skip.hidden && !locked && !replay);
+  const nativeCursor = state === "resuming" || (overSkip && skipShown() && !locked && !replay);
   const trail = settings.motion && !reducedMotion.matches ? cursorTrail : null;
   if (!trail) cursorTrail.length = 0;
   drawField(ctx, chart, run, time, nativeCursor ? null : pointer, auto, hidden, sprites, cursorScale, trail);
@@ -1268,7 +1244,7 @@ canvas.onmousedown = (e) => {
     return preparation.lockedDown(ox + pointer.x * scale, oy + pointer.y * scale);
   }
   // Pointer lock directs every click to the canvas, even over the button.
-  if (locked && !skip.hidden && e.button === 0) {
+  if (locked && skipShown() && e.button === 0) {
     const { left, right, top, bottom } = skip.getBoundingClientRect();
     const x = ox + pointer.x * scale, y = oy + pointer.y * scale;
     if (x >= left && x <= right && y >= top && y <= bottom) return skipIntro();
@@ -1304,7 +1280,7 @@ game.addEventListener("keydown", (e) => {
     return;
   }
   if (state !== "playing") return;
-  if (e.code === "Space" && !skip.hidden) {
+  if (e.code === "Space" && skipShown()) {
     e.preventDefault();
     if (!e.repeat) skipIntro();
     return;
@@ -1349,9 +1325,7 @@ game.oncancel = (e) => {
   )
     results.querySelector('[aria-pressed="true"]').click();
   else if (state === "results") exitResults(results, () => game.close());
-  else if (state === "picker" || state === "import")
-    game.close();
-  else picker();
+  else game.close();
 };
 game.onclose = () => {
   releaseLandscape();
@@ -1360,42 +1334,27 @@ game.onclose = () => {
   stop();
   game.dispatchEvent(new CustomEvent("chartchange", { detail: choice }));
 };
-panel.onclick =
-  overlay.onclick =
+overlay.onclick =
   results.onclick =
     (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       if (state === "results" && b.dataset.action) {
         const action = b.dataset.action;
-        if (["again", "replay", "picker", "exit"].includes(action))
+        if (["again", "replay", "exit"].includes(action))
           return exitResults(results, () => {
             if (action === "exit") return game.close();
-            if (action === "picker") return picker();
             if (action === "again") retries = 0;
             start(auto, action === "replay");
           });
       }
-      if (b.dataset.diff !== undefined) {
-        choice = Number(b.dataset.diff);
-        panel
-          .querySelectorAll("[data-diff]")
-          .forEach((btn) => btn.setAttribute("aria-pressed", btn === b));
-        return;
-      }
       switch (b.dataset.action) {
-        case "import":
-          return file.click();
-        case "play":
-          retries = 0;
-          return start(activeMods.watch);
         case "resume":
           return requestResume();
         case "retry":
+          if (state === "error") return retryLoad();
           retries++;
           return start(auto, replay);
-        case "picker":
-          return picker();
         case "exit":
           return game.close();
       }

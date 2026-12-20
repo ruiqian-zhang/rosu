@@ -11,21 +11,32 @@ function glyph(combo, character) {
 
 // Keep the original text available to assistive technology. Only swap the
 // individual digits that changed, even when the score updates every frame.
+// Never insert or remove nodes once a label is long enough: any DOM insertion
+// under <body> invalidates the page's body-level :has() rules and restyles
+// hundreds of elements (about 20 ms, several dropped frames per hit). Text
+// data, src and inline styles don't, so spare digits are hidden, not removed.
 export function updateSkinLabel(node, value) {
   if (!node.firstChild) node.append(document.createElement("span"));
-  const text = node.firstChild;
-  const previous = text.textContent;
+  const label = node.firstChild;
+  if (!label.firstChild) label.append("");
+  const text = label.firstChild;
+  const previous = text.data;
   if (previous === value) return;
-  text.textContent = value;
-  while (node.childElementCount > value.length + 1) node.lastChild.remove();
-  for (let i = 0; i < value.length; i++) {
-    if (previous[i] === value[i]) continue;
+  text.data = value;
+  const count = Math.max(value.length, node.childElementCount - 1);
+  for (let i = 0; i < count; i++) {
     let image = node.children[i + 1];
+    if (i >= value.length) {
+      if (image.style.display !== "none") image.style.display = "none";
+      continue;
+    }
     if (!image) {
       image = new Image();
       image.alt = "";
       node.append(image);
-    }
-    image.src = glyph(node.id === "combo", value[i]);
+    } else if (image.style.display) image.style.display = "";
+    // A digit beyond the previous length was hidden and may be stale.
+    if (i >= previous.length || previous[i] !== value[i])
+      image.src = glyph(node.id === "combo", value[i]);
   }
 }

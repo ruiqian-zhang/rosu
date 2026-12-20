@@ -450,8 +450,10 @@
     --row-offset: 0px;
     padding: 0 10px;
   }
+  /* The list stops at the bottom bar; the bottom room only clears the part
+     of the rosu! circle that rises above the bar. */
   .project-stack {
-    padding-block: 4px 96px !important;
+    padding-block: 4px 40px !important;
   }
   .project-entry,
   .beatmap-entry {
@@ -634,24 +636,23 @@
     isolation: isolate;
     height: 100%;
   }
-  /* Frosted glass: the page's current background (menu art, the selector's
-     cover, ...) shows through, blurred and dimmed enough to keep the icons
-     readable over bright art, with a hairline edge. Only these small tiles
-     blur, never a large area. */
+  /* Opaque dark tiles, the same as the selector's Mods and Random pills on
+     phones: one colour, corner and shadow, readable over any art. */
   header > button::after,
   header #audio-controls > #mute::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -2;
-    background: rgb(20 18 26 / 0.45);
-    -webkit-backdrop-filter: blur(12px) saturate(1.2);
-    backdrop-filter: blur(12px) saturate(1.2);
+    background: var(--pill-bg, #252b30e8);
     border-radius: 8px;
     transform: skewX(var(--slant));
-    box-shadow:
-      inset 0 0 0 1px #ffffff24,
-      0 2px 6px #0005;
+    box-shadow: 0 2px 6px #0007;
+    transition: background-color 0.14s;
+  }
+  header > button:is(:hover, :focus-visible),
+  header #audio-controls > #mute:is(:hover, :focus-visible) {
+    --pill-bg: #343c42f0;
   }
   /* Shadows on the contents only: a filter on the button itself would cut
      its tile off from the page behind. */
@@ -671,10 +672,29 @@
     display: none;
   }
 }
+/* Upright phones use the desktop top bar instead: one solid, full-width
+   #191919 strip with plain icon buttons, no tile behind each. A press or an
+   open panel still lights the button's rounded highlight, as on desktop. */
 @media (orientation: portrait) and (max-width: 760px) {
   header {
-    padding: 6px 8px;
-    gap: 6px;
+    gap: 0;
+    padding: 0 4px;
+    background: #191919;
+    box-shadow: 0 2px 10px #0002;
+  }
+  header > button::after,
+  header #audio-controls > #mute::after {
+    display: none;
+  }
+  header svg {
+    filter: none;
+  }
+  header #profile {
+    text-shadow: none;
+  }
+  header button::before {
+    inset: 6px 3px;
+    transform: none;
   }
 }
 
@@ -1081,22 +1101,75 @@
     height: 40px;
     border-radius: 10px;
   }
+  /* Row 3: Sort and Group, two even halves of the row, 48px tall. Each
+     caption sits small in its box's top-left corner and the select fills
+     the whole box beneath it, so the entire box is the tap target and the
+     value ("All projects", "Collection") gets the full width. */
   .filters label {
     grid-row: 3;
-    margin: 0 0 6px;
+    grid-column: 1 / -1;
+    position: relative;
+    width: calc(50% - 13px);
+    height: 48px;
+    margin: 0 0 8px;
+    padding: 6px 0 0 12px;
+    border-radius: 10px;
+    background: #252b30;
+    box-shadow: 0 2px 6px #0007;
+    font: 600 11px/1 Fredoka;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #9fb2bd;
+  }
+  .filters.open label {
+    display: block;
   }
   .filters label:has(#sort) {
-    grid-column: 1 / 3;
+    justify-self: start;
     margin-left: 10px;
-    margin-right: 6px;
   }
   .filters label:has(#group) {
-    grid-column: 3;
+    justify-self: end;
     margin-right: 10px;
   }
+  #library .filters select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 16px 32px 0 12px;
+    border-radius: 10px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cfe3ee' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      right 10px center / 18px no-repeat;
+    color: white;
+    font: 400 15px Comfortaa, sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #library .filters select:focus-visible {
+    outline: 0;
+    box-shadow: inset 0 0 0 2px #77ceff;
+  }
+  /* The list ends at the bottom bar, as on desktop, so nothing scrolls under
+     Back and Autoplay; selector-motion.js centres the selection in what is
+     left. */
   #projects {
     grid-column: 1 / -1;
-    grid-row: 4 / 6;
+    grid-row: 4;
+  }
+  /* The bottom bar: desktop's solid strip behind Back, Autoplay and the
+     rosu! circle. .actions itself dissolves into the grid, so its ::before
+     (still generated for a display: contents box) draws the strip in row 5. */
+  .actions::before {
+    content: "";
+    position: relative;
+    z-index: 1;
+    grid-column: 1 / -1;
+    grid-row: 5;
+    background: #21262a;
+    box-shadow: 0 -2px 10px #0003;
   }
   /* "button" so this outranks the bottom-bar sizing above
      (.actions button:not(#music-disc)), which made the pills 48px tall. */
@@ -1197,11 +1270,11 @@
   }
 }
 
-/* Phones: Notifications and the profile open over the top bar, from the top
-   edge to the bottom. Their ✕ or a tap on the shade closes them. */
+/* Phones: Notifications opens over the top bar, from the top edge to the
+   bottom. Its ✕ or a tap on the shade closes it. */
 @media (orientation: landscape) and (max-height: 560px),
   (orientation: portrait) and (max-width: 760px) {
-  aside:is([data-key="alerts"], [data-key="about"]) {
+  aside[data-key="alerts"] {
     z-index: 6;
     top: 0;
     bottom: 0;
@@ -1223,19 +1296,113 @@
     width: min(64vw, 620px);
   }
 }
-/* Upright, the profile is a drawer, not the whole screen. */
+/* Phones: the profile drops down from under the top bar like on desktop
+   (main.js slides it), only as tall as its content. Upright it spans the
+   width under the solid bar; sideways it hangs under the floating tiles on
+   the right and scrolls inside if the screen is too short for all of it. */
 @media (orientation: portrait) and (max-width: 760px) {
   aside[data-key="about"] {
-    width: min(84vw, 340px);
+    top: var(--bar);
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: auto;
+    max-height: calc(100dvh - var(--bar) - 12px);
+    border-radius: 0 0 16px 16px;
+  }
+  [data-key="about"] #panel {
+    padding: 18px 16px 20px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  aside[data-key="about"] {
+    top: 48px;
+    right: 8px;
+    bottom: auto;
+    width: min(440px, 52vw);
+    max-height: calc(100dvh - 56px);
+    border-radius: 12px;
+    overscroll-behavior: contain;
+  }
+  [data-key="about"] #panel {
+    padding: 12px 16px 14px;
+  }
+  [data-key="about"] #panel h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+  }
+  /* Tighter type so all of it fits a short screen, or nearly. */
+  [data-key="about"] .profile-card {
+    margin-bottom: 12px;
+  }
+  [data-key="about"] #panel .profile-intro {
+    margin: 0 0 4px;
+    font-size: 16px;
+  }
+  [data-key="about"] #panel p {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  [data-key="about"] .profile-links a {
+    height: 40px;
+  }
+  [data-key="about"] #dismiss {
+    top: 8px;
+    right: 8px;
   }
 }
 /* Upright Settings: the section chips stop short of the ✕ instead of
-   scrolling under it, and fade out at that edge. */
+   scrolling under it, and fade out at that edge. The strip's colour is
+   painted by the panel behind them, full width, so the fade and the ✕ sit
+   on the same colour as the chips: one continuous header strip. The strip
+   and chips get fixed heights so the band and the ✕ line up with them. */
 @media (orientation: portrait) and (max-width: 760px) {
+  aside[data-key="settings"] {
+    --strip: 58px;
+  }
+  [data-key="settings"] #panel,
+  [data-key="settings"] #keys:not([hidden]) {
+    background:
+      linear-gradient(#23222b, #23222b) top / 100% var(--strip) no-repeat,
+      #302e38;
+  }
   [data-key="settings"] .categories {
+    height: var(--strip);
+    align-items: center;
     margin-right: 56px;
+    padding-block: 0;
     padding-right: 12px;
+    background: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
     mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+  }
+  /* Fully round pills. The desktop list's left accent bar would turn into a
+     crescent on a pill, so the active or focused chip gets a ring instead. */
+  [data-key="settings"] .categories button {
+    height: 38px;
+    padding-block: 0;
+    border: 0;
+    border-radius: 999px;
+  }
+  [data-key="settings"] .categories button:is(:hover, :focus-visible),
+  [data-key="settings"] #keys .categories [aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px #9270fc;
+  }
+  /* Above the key configuration screen too, whose chips leave it room. */
+  aside[data-key="settings"] #dismiss {
+    z-index: 3;
+    top: calc((var(--strip) - 38px) / 2);
+  }
+  /* Key configuration's Back chip: icon beside the label, like the others. */
+  [data-key="settings"] #keys #key-back {
+    flex-direction: row;
+    gap: 6px;
+  }
+  [data-key="settings"] #key-back svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.5;
   }
 }
 /* Upright, Now playing spans the screen under the top bar, like Volume. */
