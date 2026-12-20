@@ -2,7 +2,7 @@
 // underneath the header while the space reserved for the group changes.
 export function createCarousel(list, stack, motionEnabled) {
   let cards = [], active, selected, pitch, stride, frame, following;
-  let lastTime, scroll, target, padding;
+  let lastTime, scroll, target, padding, height, width, scrollFrame, lastPosition;
   // Room kept clear at the list's ends (its scroll-padding), for layouts
   // whose controls float over the list. Zero unless the CSS sets it.
   let edgeTop = 0, edgeBottom = 0;
@@ -10,38 +10,44 @@ export function createCarousel(list, stack, motionEnabled) {
   // Upright phones list rows straight (mobile.css), so skip the curve there.
   const straight = matchMedia("(orientation: portrait) and (max-width: 760px)");
 
-  function position() {
-    const height = list.clientHeight;
+  function position(offset, geometryChanged = false) {
     if (!height || !cards.length) return;
     const curved = !straight.matches;
-    const center = list.scrollTop + edgeTop + (height - edgeTop - edgeBottom) / 2;
-    const arc = y => Math.min(12, 36 * ((y - center) / height) ** 2);
+    if (!geometryChanged && (!curved || offset === lastPosition)) return;
+    lastPosition = offset;
+    const center = offset + edgeTop + (height - edgeTop - edgeBottom) / 2;
+    const arc = y => Math.round(width * Math.min(.12, .36 * ((y - center) / height) ** 2));
     let top = padding;
     for (const card of cards) {
-      const { row, children, progress } = card;
+      const { header, children, progress } = card;
       card.top = top;
       // Round, and skip unchanged values: every write repaints the row, and
       // phones can blank a row's image while repainting it.
-      const curve = Math.round(arc(top + pitch / 2) * 10) / 10;
-      if (curved) setVar(row, "--curve", curve + "%");
-      if (curved && progress > 0) {
+      shift(header, curved ? arc(top + pitch / 2) : 0);
+      if (progress > 0) {
         // Children follow the arc at their own height, so in a long set they
         // can sit further out than a header scrolled away from the centre.
         children.forEach((child, index) => {
           const y = top + (pitch + index * stride) * progress + stride / 2;
-          setVar(child, "--bend", Math.round((arc(y) - curve) * 10) / 10 + "%");
+          const x = curved ? arc(y) : 0;
+          shift(child, x);
+          if (card.action) shift(card.action, -x);
         });
       }
       top += pitch + children.length * progress * stride;
     }
   }
 
-  function setVar(el, name, value) {
-    if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+  // Move the painted row instead of resizing it and its cover on every scroll.
+  function shift(el, x) {
+    const value = x + "px";
+    if (el.style.translate !== value) el.style.translate = value;
   }
 
   function stop() {
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
     frame = 0;
     following = false;
   }
@@ -57,33 +63,44 @@ export function createCarousel(list, stack, motionEnabled) {
       moving = true;
       return goal + gap;
     }
+    let geometryChanged = instant;
     for (const card of cards) {
       const open = card.row === active;
-      card.progress = approach(card.progress, Number(open));
-      card.row.style.setProperty("--open", card.progress);
+      const progress = approach(card.progress, Number(open));
+      if (instant || progress !== card.progress) {
+        card.progress = progress;
+        card.row.style.setProperty("--open", progress);
+        geometryChanged = true;
+      }
       card.children.forEach((child, i) => {
-        card.picks[i] = approach(card.picks[i], Number(open && i === selected));
-        child.style.setProperty("--picked", card.picks[i]);
+        const pick = approach(card.picks[i], Number(open && i === selected));
+        if (instant || pick !== card.picks[i]) {
+          card.picks[i] = pick;
+          child.style.setProperty("--picked", pick);
+        }
       });
     }
     if (following) {
       scroll = approach(scroll, target, 0.5);
       list.scrollTop = scroll;
     }
-    position();
+    if (scrollFrame) cancelAnimationFrame(scrollFrame);
+    renderScroll(geometryChanged);
     frame = moving ? requestAnimationFrame(tick) : 0;
   }
 
   function measure(animate = false) {
     stop();
-    if (!list.clientHeight || !cards.length) return;
+    height = list.clientHeight;
+    width = list.clientWidth;
+    if (!height || !cards.length) return;
     pitch = parseFloat(getComputedStyle(active.firstElementChild).height);
     const group = cards.find(card => card.row === active);
     stride = parseFloat(getComputedStyle(group.children[0]).height) + 4;
     const style = getComputedStyle(list);
     edgeTop = parseFloat(style.scrollPaddingTop) || 0;
     edgeBottom = parseFloat(style.scrollPaddingBottom) || 0;
-    const view = list.clientHeight - edgeTop - edgeBottom;
+    const view = height - edgeTop - edgeBottom;
     const room = Math.max(0, (view - pitch) / 2);
     stack.style.paddingBlock = `${edgeTop + room}px ${edgeBottom + room}px`;
     // A layout may override that padding (phones list from the top), so aim
@@ -113,7 +130,8 @@ export function createCarousel(list, stack, motionEnabled) {
         const children = group.matches("button") ? [group] : [...group.children];
         row.style.setProperty("--count", children.length);
         children.forEach((el, i) => el.style.setProperty("--slot", i));
-        return { row, children, progress: 0, picks: children.map(() => 0) };
+        const action = row.querySelector(".project-child > b");
+        return { row, header: row.firstElementChild, action, children, progress: 0, picks: children.map(() => 0) };
       });
       stack.replaceChildren(...rows);
     }
@@ -131,11 +149,11 @@ export function createCarousel(list, stack, motionEnabled) {
   // eased off for a moment.
   let speed = 0, lastScroll = 0, lastScrollTop = 0, racing = false;
   let settleTimer = 0;
-  function race(now) {
+  function race(now, offset) {
     const dt = now - lastScroll;
-    const moved = Math.abs(list.scrollTop - lastScrollTop);
+    const moved = Math.abs(offset - lastScrollTop);
     lastScroll = now;
-    lastScrollTop = list.scrollTop;
+    lastScrollTop = offset;
     // A pause starts a fresh measurement instead of averaging across it.
     if (dt > 150) { speed = 0; return; }
     const blend = 1 - Math.exp(-dt / 80);
@@ -157,9 +175,17 @@ export function createCarousel(list, stack, motionEnabled) {
     list.classList.remove("racing");
   }
 
+  // Scroll events precede the wheel glide's animation frame. Sample the final
+  // offset once after the glide, before any curve styles invalidate layout.
+  // An expanding group can consume the same pending update in tick().
+  function renderScroll(geometryChanged) {
+    const offset = list.scrollTop;
+    if (scrollFrame) race(performance.now(), offset);
+    scrollFrame = 0;
+    position(offset, geometryChanged);
+  }
   list.addEventListener("scroll", () => {
-    position();
-    race(performance.now());
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(() => renderScroll(false));
   });
   for (const event of ["wheel", "pointerdown"])
     list.addEventListener(event, () => { following = false; }, { passive: true });

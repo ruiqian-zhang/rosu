@@ -7,7 +7,8 @@ const levels = channels.map((name) =>
 const maxGain = 0.5 ** 2;
 // Effects and the hitsound play through Web Audio gain nodes, so they can sit
 // above the music, which is capped by the media element's volume of 1.
-const boost = [1, 1, 2, 2];
+const cueGain = (dB) => 2 * 10 ** (dB / 20); // Relative to the original 2× gain.
+const boost = [1, 1, cueGain(9), cueGain(6)];
 export const level = (i) =>
   maxGain * (Number(master.value) / 100) ** 2 * (levels[i] / 100) * boost[i];
 const mixer = document.createElement("div");
@@ -30,7 +31,7 @@ let timer,
   previous = 0,
   band = 0;
 const saved = [35, 100, 100, 100];
-function set(i, value) {
+export function setChannel(i, value) {
   value = Math.min(100, Math.max(0, value));
   if (i === 0) master.value = value;
   else {
@@ -38,8 +39,12 @@ function set(i, value) {
     localStorage.setItem("mix-" + channels[i], value);
   }
   master.dispatchEvent(new Event("input"));
+}
+function set(i, value) {
+  setChannel(i, value);
   display(i);
 }
+export const channelVolume = (i) => levels[i];
 function display(index) {
   const host = document.querySelector("#freedom[open]") || document.body;
   if (mixer.parentNode !== host) host.append(mixer);
@@ -70,7 +75,7 @@ export function installMixer(enabled, tick) {
         e.ctrlKey ||
         e.metaKey ||
         !e.deltaY ||
-        e.target.closest("input,select,aside,footer,#game-panel")
+        e.target.closest("input,select,aside,footer,#game-panel,#preparation")
       )
         return;
       e.preventDefault();

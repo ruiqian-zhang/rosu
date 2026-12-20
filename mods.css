@@ -214,8 +214,7 @@ dialog#mod-picker {
 /* While the panel is open beside the bar, the bar keeps Back and Mods,
    gains Reset and the readouts, and drops the buttons that would act on
    the list behind the panel (the rosu! disc would also cover the stats). */
-.actions.mods-open
-  > :is(#random, [data-page="settings"], #watch-chart, #music-disc) {
+.actions.mods-open > :is(#random, #watch-chart, #music-disc) {
   display: none;
 }
 /* As far right of Mods as Back sits left of it (style.css .actions #back),

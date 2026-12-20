@@ -14,9 +14,10 @@ let activeMods;
 import { unzipSync, strFromU8 } from "fflate";
 import { parseChart } from "./chart.js";
 import { createRun } from "./judgement.js";
-import { drawField } from "./playfield.js";
-import { showResults } from "./results.js";
-import { saveReplay, loadReplay, pruneReplays, packFrames, unpackFrames } from "./replays.js";
+import { createFieldSprites, drawField } from "./playfield.js";
+import { showResults, exitResults } from "./results.js";
+import { createPreparation } from "./preparation.js";
+import { saveReplay, loadReplay, pruneReplays, packFrames, unpackFrames, scoreReplay } from "./replays.js";
 
 const game = document.createElement("dialog");
 game.id = "freedom";
@@ -49,7 +50,12 @@ const volume = document.querySelector("#volume");
 volume.addEventListener("input", () => (audio.volume = level(1)));
 const overlay = $("#pause-overlay");
 const health = $("#health");
+const scoreLabel = $("#score"), comboLabel = $("#combo"), accuracyLabel = $("#accuracy");
+const message = $("#game-message"), progress = $("#song-progress");
 const results = $("#results");
+const preparation = createPreparation(game);
+const { skip } = preparation;
+let transitionTimer, skipTo, leadIn = 0, leadInEnd;
 let replay = false,
   frames = [],
   frameIndex = 0,
@@ -248,6 +254,8 @@ const pointer = { x: 256, y: 192 },
   ink = [];
 let drawing = false,
   scale,
+  ratio,
+  sprites,
   ox,
   oy;
 const keyName = (code) => code.replace(/^(Key|Digit)/, "");
@@ -272,22 +280,37 @@ const metadata = () =>
 // Firefox advances media currentTime in ~40 ms steps, which made notes move in
 // jumps and judged taps late. Between updates, extrapolate on the frame clock
 // and ease toward each new reading, never letting gameplay time run backwards.
-const clock = { live: false };
-function resetClock() {
-  clock.live = false;
+const clock = { live: false, time: 0 };
+function resetClock(time = 0) {
+  clock.live = clock.moving = false;
+  clock.time = time;
 }
+// The playing event can precede audible playback by over 100 ms. Wait for
+// the media clock to advance before extrapolating or dating startup taps.
+const startupTaps = [];
 function songTime() {
   const now = performance.now(),
     media = audio.currentTime * 1000,
     rate = audio.playbackRate;
-  if (!clock.live || audio.paused || audio.seeking) {
-    Object.assign(clock, { live: !audio.paused, moving: false, media, rate, wall: now, seen: now, at: now, time: media });
-    return media;
+  if (leadIn) return Math.min(0, (now - leadInEnd) * speed);
+  if (audio.seeking) return clock.time;
+  if (!clock.live || audio.paused) {
+    Object.assign(clock, { live: !audio.paused, moving: false, media, rate, wall: now, seen: now, at: now, step: 0 });
+    return (clock.time = Math.max(clock.time, media));
   }
   if (media !== clock.media || rate !== clock.rate) {
-    // The reading changed somewhere between the previous call and this one.
-    const wall = clock.moving ? (clock.seen + now) / 2 : now;
-    Object.assign(clock, { moving: true, media, rate, wall });
+    // Edge can crawl through its first few audio samples. Never predict
+    // farther ahead than one observed tick, including on coarse clocks.
+    clock.step = Math.max(clock.step, media - clock.media);
+    // Estimate the tick boundary only for a stepped clock. A fresh reading
+    // every frame already describes now, so a midpoint would lead by half a frame.
+    const stepped = clock.moving && clock.seen > clock.changed;
+    const wall = stepped ? (clock.seen + now) / 2 : now;
+    if (!clock.moving) {
+      clock.time = Math.max(clock.time, media);
+      clock.at = now;
+    }
+    Object.assign(clock, { moving: true, media, rate, wall, changed: now });
   }
   clock.seen = now;
   // Hold still until playback is seen to advance, and stop extrapolating if
@@ -298,10 +321,14 @@ function songTime() {
   const error = target - time;
   time = Math.abs(error) > 80 ? target : time + error * (1 - Math.exp((clock.at - now) / 120));
   clock.at = now;
-  return (clock.time = Math.max(clock.time, time));
+  return (clock.time = Math.max(clock.time, Math.min(time, media + clock.step)));
 }
 function stop() {
-  resetClock();
+  clearTimeout(transitionTimer);
+  preparation.hide();
+  // Keep the last interpolated frame as a floor across pause and resume.
+  resetClock(clock.time);
+  startupTaps.length = 0;
   game.classList.remove("failing", "fall-away");
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   overlay.hidden = true;
@@ -621,7 +648,7 @@ export function openBeatmap(prefs, set, index, mods, stars) {
   choice = index;
   settings = prefs;
   game.showModal();
-  return start(mods.watch);
+  return start(mods.watch, false, true);
 }
 // Older ranking entries did not record their mods.
 const noMods = { nf: false, speed: 1, hidden: false, watch: false, easy: false, hard: false, pitch: false, mirror: false };
@@ -636,7 +663,7 @@ export async function openRecord(prefs, set, index, stars, entry) {
   try {
     if (entry.replay) saved = await loadReplay(id, time);
   } catch {}
-  saved ??= { mods: { ...noMods }, retries: null, entry };
+  saved ??= { mods: entry.mods ?? { ...noMods }, retries: null, entry };
   setBeatmap(set);
   rating = stars;
   previewMap(false, true);
@@ -658,14 +685,7 @@ export async function openRecord(prefs, set, index, stars, entry) {
     chart = parseChart(data, activeMods);
     if (saved.frames) {
       frames = unpackFrames(saved.frames);
-      run = createRun(chart, false);
-      const at = { x: 256, y: 192 };
-      for (const [t, x, y, held] of frames) {
-        at.x = x;
-        at.y = y;
-        if (held === null) run.tap(t, at);
-        else run.update(t, at, held);
-      }
+      run = scoreReplay(chart, frames);
     } else run = { objects: chart.objects, stats: null };
   } catch {
     if (request === serial) picker("Could not load this replay.");
@@ -695,6 +715,8 @@ function resize() {
   scale = touchScreen.matches ? Math.min(w / 540, h / 404) : Math.min(w / 600, h / 470);
   ox = (w - 512 * scale) / 2;
   oy = (h - 384 * scale) / 2;
+  ratio = canvas.width / w;
+  if (chart) sprites = createFieldSprites(scale * ratio, chart.radius);
 }
 window.addEventListener("resize", () => {
   if (game.open) resize();
@@ -717,7 +739,37 @@ function hit() {
 }
 const chartData = () =>
   map.media ? map.media.charts[choice] : bundledCharts[map.difficulties[choice][10]]();
-async function start(watch, playback = false) {
+
+function prepareRun() {
+  state = "preparing";
+  const id = serial;
+  let dragging = false;
+  function onInteract(held = dragging) {
+    if (id !== serial || state !== "preparing") return;
+    dragging = held;
+    clearTimeout(transitionTimer);
+    if (!held) transitionTimer = setTimeout(leave, 2000);
+  }
+  function leave() {
+    if (!game.open || id !== serial) return;
+    if (upright.matches || document.hidden) return onInteract();
+    state = "starting";
+    applyBackground();
+    preparation.leave();
+    transitionTimer = setTimeout(() => {
+      preparation.hide();
+      transitionTimer = setTimeout(() => {
+        if (!game.open || id !== serial) return;
+        if (upright.matches || document.hidden) return prepareRun();
+        resume();
+      }, 600);
+    }, 400);
+  }
+  preparation.show({ map, choice, rating, settings, onInteract });
+  onInteract();
+}
+
+async function start(watch, playback = false, fromSelector = false) {
   stop();
   replay = playback;
   frameIndex = 0;
@@ -725,12 +777,11 @@ async function start(watch, playback = false) {
   auto = watch;
   state = "loading";
   const id = serial;
-  showPanel(
-    map.title,
-    "Loading " + metadata(),
-    "",
-    action("picker", "Cancel"),
-  );
+  panel.hidden = hud.hidden = true;
+  preparation.mountBar(fromSelector);
+  canvas.style.cursor = "default";
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   sounds = unlockSounds();
   if (sounds && !sample) {
     hitSample()
@@ -748,31 +799,47 @@ async function start(watch, playback = false) {
       audio.src = song;
       audio.dataset.src = song;
     }
+    // Prime the media element in the original gesture before the countdown.
+    audio.play().catch(() => {});
+    audio.pause();
+    // The selector's Back button is already available during loading.
+    transitionTimer = setTimeout(() => {
+      showPanel(map.title, "Loading " + metadata(), "", "");
+    }, 300);
     const data = await chartData();
-    if (id !== serial) return;
+    if (!game.open || id !== serial) return;
+    clearTimeout(transitionTimer);
     chart = parseChart(data, activeMods);
     run = createRun(chart, auto, hit);
+    // Preserve a full approach even for songs that start on the first note.
+    const intro = chart.objects[0].time - Math.max(chart.approach + 150, 1200 * speed);
+    leadIn = Math.max(0, -intro / speed);
+    skipTo = intro >= 750 * speed ? intro : 0;
     resize();
+    resetClock();
     audio.currentTime = 0;
     audio.playbackRate = speed;
     audio.preservesPitch = !activeMods.pitch;
     pointer.x = 256;
     pointer.y = 192;
     if (upright.matches) {
-      showPanel(map.title, "Turn your phone sideways to play", "", action("picker", "Cancel"));
+      showPanel(map.title, "Turn your phone sideways to play", "", "");
       await sideways();
-      if (id !== serial) return;
+      if (!game.open || id !== serial) return;
       resize();
     }
-    resume();
+    panel.hidden = true;
+    prepareRun();
   } catch {
     if (id === serial) picker("Could not load the chart. Try again.");
   }
 }
-function resume() {
+function applyBackground() {
   game.style.setProperty("--map-dim", settings.dim / 100);
   game.style.setProperty("--map-blur", settings.blur * 0.25 + "px");
-  const id = serial;
+}
+function resume() {
+  applyBackground();
   overlay.hidden = true;
   audio.volume = level(1);
   state = "playing";
@@ -788,12 +855,26 @@ function resume() {
   ) {
     canvas.requestPointerLock()?.catch(() => {});
   }
-  resetClock();
+  if (leadIn) leadInEnd = performance.now() + leadIn;
+  else playSong();
+  render();
+}
+function playSong() {
+  const id = serial;
   audio.play().catch(() => {
     if (id === serial) picker("Audio could not start. Try Play again.");
   });
-  render();
 }
+function skipIntro() {
+  if (state !== "playing" || skip.hidden) return;
+  skip.hidden = true;
+  game.focus({ preventScroll: true });
+  if (songTime() >= skipTo) return;
+  audio.currentTime = skipTo / 1000;
+  resetClock(skipTo);
+  skipTo = 0;
+}
+skip.onclick = skipIntro;
 function failSequence() {
   state = "failing";
   if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -832,7 +913,7 @@ function summary(done) {
       "Retry count <b>" +
       retries +
       "</b><br>Song progress <b>" +
-      Math.floor($("#song-progress").value * 100) +
+      Math.floor(progress.value * 100) +
       "%</b><br>Accuracy <b>" +
       accuracy.toFixed(2) +
       "%</b>";
@@ -872,9 +953,22 @@ function showResultsScreen() {
   results.scrollTop = 0;
   results.querySelector("[data-action=again]").focus({ preventScroll: true });
 }
+function updateLabel(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
 function render() {
   if (state !== "playing") return;
+  if (leadIn && performance.now() >= leadInEnd) {
+    leadIn = 0;
+    playSong();
+  }
   const time = songTime();
+  if (startupTaps.length && time > 0) flushStartupTaps(time);
+  if (skipTo) {
+    skip.hidden = time >= skipTo;
+    if (skip.hidden) skipTo = 0;
+    else skip.style.setProperty("--remaining", 1 - time / skipTo);
+  }
   if (replay && !auto) {
     while (frameIndex < frames.length && frames[frameIndex][0] <= time) {
       const [t, x, y, pressed] = frames[frameIndex++];
@@ -888,26 +982,44 @@ function render() {
     run.update(time, pointer, held.size > 0);
   }
   const { score, accuracy, combo, finished } = run.stats;
+  // Canvas text can resolve styles. Draw before invalidating the HUD layout.
+  if (!finished && !audio.ended) paint(time);
   const hp = Math.ceil(run.stats.health * 10) / 10;
   if (health.ariaValueNow !== String(hp)) {
     health.ariaValueNow = String(hp);
     health.style.setProperty("--hp", hp + "%");
     health.classList.toggle("critical", hp <= 30);
   }
-  $("#accuracy").textContent = accuracy.toFixed(2) + "%";
-  $("#combo").textContent = combo + "×";
-  $("#song-progress").value = time / chart.objects.at(-1).end;
-  $("#score").textContent = String(score).padStart(8, "0");
+  updateLabel(accuracyLabel, accuracy.toFixed(2) + "%");
+  updateLabel(comboLabel, combo + "×");
+  updateLabel(scoreLabel, String(score).padStart(8, "0"));
+  progress.value = time / chart.objects.at(-1).end;
   if (run.stats.failed) return failSequence();
   if (finished || audio.ended) {
-    summary(true);
+    // Freeze scoring and keep the final HUD and music tail through the outro.
+    state = "finishing";
+    skip.hidden = true;
+    message.textContent = "";
+    const ended = performance.now();
+    function outro() {
+      paint(time + (performance.now() - ended) * speed);
+      raf = requestAnimationFrame(outro);
+    }
+    outro();
+    transitionTimer = setTimeout(() => summary(true), 2500);
     return;
   }
+  const rest = chart.breaks.find(([start, end]) => start <= time && time < end);
+  updateLabel(message,
+    rest ? "Break · " + Math.ceil((rest[1] - time) / 1000) + "s"
+      : auto && time < chart.objects[0].time - chart.approach ? "Autoplay" : "");
+  raf = requestAnimationFrame(render);
+}
+function paint(time) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const ratio = canvas.width / innerWidth;
   ctx.setTransform(scale * ratio, 0, 0, scale * ratio, ox * ratio, oy * ratio);
-  drawField(ctx, chart, run, time, pointer, auto, hidden);
+  drawField(ctx, chart, run, time, pointer, auto, hidden, sprites);
   while (ink.length && time - ink[0].time > 1150) ink.shift();
   ctx.save();
   ctx.strokeStyle = "#ff91c7";
@@ -924,11 +1036,6 @@ function render() {
     ctx.stroke();
   }
   ctx.restore();
-  const rest = chart.breaks.find(([start, end]) => start <= time && time < end);
-  $("#game-message").textContent =
-    rest ? "Break · " + Math.ceil((rest[1] - time) / 1000) + "s"
-      : time < chart.objects[0].time - chart.approach ? (auto ? "Autoplay" : "Get ready") : "";
-  raf = requestAnimationFrame(render);
 }
 let locked = false;
 document.addEventListener("pointerlockchange", () => {
@@ -973,15 +1080,30 @@ function move(event) {
   }
   if (drawing) ink.push({ ...pointer, time: songTime() });
 }
+function recordTap(time, point) {
+  frames.push([time, point.x, point.y, null]);
+  run.tap(time, point);
+}
+function flushStartupTaps(time) {
+  const now = performance.now();
+  for (const tap of startupTaps)
+    recordTap(time - (now - tap.stamp) * audio.playbackRate, tap);
+  startupTaps.length = 0;
+}
 function press(key, stamp) {
   if (held.has(key) || replay || auto) return;
   held.add(key);
   // Time the press from when it happened, not when its handler ran: a busy
   // phone can deliver a tap a frame or two late, enough to miss a burst.
   const late = stamp ? Math.max(0, Math.min(100, performance.now() - stamp)) : 0;
-  const t = songTime() - late * audio.playbackRate;
-  frames.push([t, pointer.x, pointer.y, null]);
-  run.tap(t, pointer);
+  const time = songTime();
+  // Snow Halation's first hit (31 ms) can fall between Firefox media ticks.
+  if (!leadIn && time === 0 && chart.objects[0].time <= chart.windows[2]) {
+    startupTaps.push({ ...pointer, stamp: performance.now() - late });
+    return;
+  }
+  if (startupTaps.length) flushStartupTaps(time);
+  recordTap(time - late * audio.playbackRate, pointer);
 }
 canvas.onpointermove = (event) => {
   if (state === "playing" && !replay) move(event);
@@ -1000,6 +1122,12 @@ canvas.onpointerdown = (e) => {
   }
 };
 canvas.onmousedown = (e) => {
+  // Pointer lock directs every click to the canvas, even over the button.
+  if (locked && !skip.hidden && e.button === 0) {
+    const { left, right, top, bottom } = skip.getBoundingClientRect();
+    const x = ox + pointer.x * scale, y = oy + pointer.y * scale;
+    if (x >= left && x <= right && y >= top && y <= bottom) return skipIntro();
+  }
   if (
     state === "playing" &&
     !settings.disableMouse &&
@@ -1015,8 +1143,14 @@ window.addEventListener("mouseup", (e) => held.delete("mouse" + e.button));
 canvas.onpointerup = canvas.onpointercancel = (e) =>
   held.delete("touch" + e.pointerId);
 game.addEventListener("keydown", (e) => {
-  if (state !== "playing" || replay || e.ctrlKey || e.altKey || e.metaKey)
+  if (state !== "playing" || e.ctrlKey || e.altKey || e.metaKey)
     return;
+  if (e.code === "Space" && !skip.hidden) {
+    e.preventDefault();
+    if (!e.repeat) skipIntro();
+    return;
+  }
+  if (replay) return;
   if (e.code === settings.draw) {
     e.preventDefault();
     if (!drawing)
@@ -1044,7 +1178,10 @@ function cue(freq) {
   osc.stop(now + 0.15);
 }
 function pause() {
-  if (state === "playing" || state === "failing") summary(false);
+  if (state === "playing" || state === "failing") {
+    if (leadIn) leadIn = Math.max(0, leadInEnd - performance.now());
+    summary(false);
+  }
 }
 window.addEventListener("blur", pause);
 $("#touch-pause").onclick = pause;
@@ -1053,7 +1190,9 @@ document.addEventListener("visibilitychange", () => {
 });
 game.oncancel = (e) => {
   e.preventDefault();
-  if (state === "playing" || state === "failing") pause();
+  if (state === "finishing") summary(true);
+  else if (state === "loading" || state === "preparing" || state === "starting") game.close();
+  else if (state === "playing" || state === "failing") pause();
   else if (state === "paused") resume();
   else if (state === "failed") game.close();
   else if (
@@ -1061,16 +1200,17 @@ game.oncancel = (e) => {
     results.querySelector('[aria-pressed="true"]')
   )
     results.querySelector('[aria-pressed="true"]').click();
-  else if (state === "picker" || state === "import" || state === "results")
+  else if (state === "results") exitResults(results, () => game.close());
+  else if (state === "picker" || state === "import")
     game.close();
   else picker();
 };
 game.onclose = () => {
   releaseLandscape();
-  game.dispatchEvent(new CustomEvent("chartchange", { detail: choice }));
   state = "closed";
   frames = [];
   stop();
+  game.dispatchEvent(new CustomEvent("chartchange", { detail: choice }));
 };
 panel.onclick =
   overlay.onclick =
@@ -1078,6 +1218,16 @@ panel.onclick =
     (e) => {
       const b = e.target.closest("button");
       if (!b) return;
+      if (state === "results" && b.dataset.action) {
+        const action = b.dataset.action;
+        if (["again", "replay", "picker", "exit"].includes(action))
+          return exitResults(results, () => {
+            if (action === "exit") return game.close();
+            if (action === "picker") return picker();
+            if (action === "again") retries = 0;
+            start(auto, action === "replay");
+          });
+      }
       if (b.dataset.diff !== undefined) {
         choice = Number(b.dataset.diff);
         panel
@@ -1086,11 +1236,6 @@ panel.onclick =
         return;
       }
       switch (b.dataset.action) {
-        case "again":
-          retries = 0;
-          return start(auto);
-        case "replay":
-          return start(auto, true);
         case "import":
           return file.click();
         case "play":

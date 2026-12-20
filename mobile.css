@@ -186,38 +186,7 @@
     display: none;
   }
 
-  /* Ranking entries as cards, like a leaderboard. */
-  #preview .slab:has(.rank-row)::before {
-    display: none;
-  }
-  #preview .rank-row {
-    position: relative;
-    isolation: isolate;
-    align-items: center;
-    width: 100%;
-    margin: 0 0 6px;
-    min-height: 40px;
-    padding: 8px 14px;
-    font-size: 15px;
-  }
-  #preview .rank-row::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: var(--corner);
-    background: #20262bf0;
-    border-right: 6px solid var(--map-color, #68d4ff);
-    transform: skewX(var(--slant));
-    box-shadow: 0 2px 6px #0006;
-  }
-  #preview .rank-row:hover:not(:disabled),
-  #preview .rank-row:focus-visible {
-    background: none;
-  }
-  #preview .rank-row:is(:hover, :focus-visible)::before {
-    background: #2c353bf0;
-  }
+
 }
 
 /* ---------- Touch gameplay ---------- */
@@ -368,6 +337,10 @@
       var(--freedom-cover, var(--project-image, none)) top / cover,
       #1b2024;
     animation: sheet-up 0.22s ease-out;
+  }
+  /* Keep the tabs stationary when ranking and details have different heights. */
+  #library.map-selected.sheet-open .details {
+    height: 82dvh;
   }
   #library.sheet-open::after {
     content: "";
@@ -569,9 +542,6 @@
   #library #preview {
     font-size: 12px;
   }
-  #preview .rank-row {
-    font-size: 13px;
-  }
   .row-art b {
     font-size: 14px;
   }
@@ -762,14 +732,6 @@
 @media (orientation: landscape) and (max-height: 560px),
   (orientation: portrait) and (max-width: 760px) {
   body::after {
-    display: none;
-  }
-}
-
-/* Landscape phones: Options is left to the top bar's Settings. Mods, Random,
-   Back and Autoplay are placed in "Landscape buttons" at the end. */
-@media (orientation: landscape) and (max-height: 560px) {
-  .actions [data-page="settings"] {
     display: none;
   }
 }
@@ -1129,9 +1091,6 @@
   #projects {
     grid-column: 1 / -1;
     grid-row: 4 / 6;
-  }
-  .actions [data-page="settings"] {
-    display: none;
   }
   .actions #mods,
   .actions #random,

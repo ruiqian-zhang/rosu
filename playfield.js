@@ -30,7 +30,41 @@ function text(ctx, p, label, size, fill, outline = "#171325cc") {
   ctx.fillText(label, p.x, p.y);
 }
 
-function head(ctx, o, r, color, remaining, hidden) {
+// Cache fixed artwork at the field's pixel density during preparation.
+export function createFieldSprites(scale, radius) {
+  function sprite(width, height, draw) {
+    const image = document.createElement("canvas");
+    image.width = Math.ceil(width * scale);
+    image.height = Math.ceil(height * scale);
+    const ctx = image.getContext("2d");
+    ctx.scale(image.width / width, image.height / height);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    draw(ctx, { x: width / 2, y: height / 2 });
+    return (target, x, y) =>
+      target.drawImage(image, x - width / 2, y - height / 2, width, height);
+  }
+  // Blending each layer separately makes a fading circle almost opaque
+  // immediately. Composite once so the entire face follows the same fade.
+  const side = 2 * (radius + 3);
+  const heads = colors.map(color =>
+    sprite(side, side, (ctx, p) => face(ctx, p, radius, color)),
+  );
+  const labels = {};
+  for (const [value, color] of [
+    [0, "#ff5384"], [50, "#ffe675"], [100, "#83f9aa"], [300, "#78ecff"],
+  ]) {
+    const size = value === 300 ? 14 : 21;
+    const draw = sprite(size * 4, size * 2, (ctx, p) =>
+      text(ctx, p, value ? String(value) : "MISS", size, color),
+    );
+    labels[value] = { draw, color };
+  }
+  return { heads, labels };
+}
+
+function face(ctx, o, r, color) {
   const fill = ctx.createLinearGradient(0, o.y - r, 0, o.y + r);
   fill.addColorStop(0, color);
   fill.addColorStop(1, "#282341");
@@ -38,6 +72,10 @@ function head(ctx, o, r, color, remaining, hidden) {
   circle(ctx, o, r, fill);
   circle(ctx, o, r * 0.84, "#1b143663");
   circle(ctx, o, r - 1.5, "white", 3);
+}
+
+function head(ctx, o, r, color, remaining, hidden, heads) {
+  heads[o.color](ctx, o.x, o.y);
   text(ctx, o, String(o.n), r * (o.n > 99 ? 0.8 : 1.02), "white");
   if (!hidden && remaining > 0) {
     const approach = r * (1 + remaining * 2.6);
@@ -183,7 +221,8 @@ export function drawField(
   time,
   pointer,
   auto,
-  hidden = false,
+  hidden,
+  { heads, labels },
 ) {
   const { objects, feedback } = run;
   const { radius: r, approach } = chart;
@@ -206,7 +245,7 @@ export function drawField(
     if (o.end < time - 400) break;
     if (o.done) continue;
     const remaining = (o.time - time) / approach;
-    const fade = clamp((1 - remaining) * 3.2);
+    const fade = ease(clamp((1 - remaining) / 0.4));
     const alpha =
       hidden && !o.spinner ? fade * clamp((remaining - 0.22) / 0.38) : fade;
     const color = colors[o.color];
@@ -217,27 +256,16 @@ export function drawField(
       if (o.path) slider(ctx, o, time, r, color, cursor, alpha, hidden);
       ctx.globalAlpha = alpha;
       if (!o.started && (!o.path || time <= o.time + chart.windows[2]))
-        head(ctx, o, r, color, remaining, hidden);
+        head(ctx, o, r, color, remaining, hidden, heads);
     }
   }
   for (const f of feedback) {
     const t = (time - f.time) / (f.value === 300 ? 230 : 440);
     if (t < 0 || t >= 1) continue;
     ctx.globalAlpha = 1 - t;
-    const color = {
-      0: "#ff5384",
-      50: "#ffe675",
-      100: "#83f9aa",
-      300: "#78ecff",
-    }[f.value];
+    const { draw, color } = labels[f.value];
     if (f.value) circle(ctx, f, r * (1 + 0.6 * t), color, 2 * (1 - t));
-    text(
-      ctx,
-      { x: f.x, y: f.y - t * 22 },
-      f.value ? String(f.value) : "MISS",
-      f.value === 300 ? 14 : 21,
-      color,
-    );
+    draw(ctx, f.x, f.y - t * 22);
   }
   ctx.globalAlpha = 1;
   if (cursor && Number.isFinite(cursor.x) && Number.isFinite(cursor.y)) {

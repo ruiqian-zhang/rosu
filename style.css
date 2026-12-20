@@ -101,7 +101,9 @@ header svg {
 .avatar {
   width: calc(var(--bar) * 0.78);
   aspect-ratio: 1;
-  background: url(./winter.png) 0 19%/540%;
+  background:
+    var(--profile-avatar, url("https://a.ppy.sh/14953174")) center / cover,
+    url(./winter.png) 0 19% / 540%;
   border-radius: 6px;
 }
 main {
@@ -704,7 +706,6 @@ footer {
 #library {
   position: fixed;
   inset: var(--bar) 0 0;
-  background: #11112655;
   display: grid;
   grid-template-columns: 46% 50%;
   justify-content: space-between;
@@ -873,9 +874,6 @@ aside button:hover {
 }
 .banner .avatar {
   width: min(21cqw, 74px);
-  background:
-    url("https://a.ppy.sh/14953174") center/cover,
-    url(./winter.png) 0 19%/540%;
 }
 .profile-rank {
   margin-left: auto;
@@ -1523,7 +1521,35 @@ aside[data-key="settings"] .quick {
   --child: clamp(42px, 5.8dvh, 72px);
   grid-template-columns: 48.5% 48%;
   grid-template-rows: minmax(0, 1fr) clamp(52px, 6.2dvh, 76px);
+}
+.selector-background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: linear-gradient(110deg, #12152250, #080d1c22);
+}
+.selector-covers,
+.selector-covers img,
+.selector-covers::after {
+  position: absolute;
+  inset: 0;
+}
+.selector-covers {
+  opacity: 0;
+  transition: opacity 320ms ease-out;
+}
+.selector-covers.visible {
+  opacity: 1;
+}
+.selector-covers img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.selector-covers::after {
+  content: "";
+  background: linear-gradient(#10152546, #10152568);
 }
 .details {
   min-height: 0;
@@ -1745,12 +1771,6 @@ aside[data-key="settings"] .quick {
     linear-gradient(100deg, #101017ed 12%, #201825be 65%, #16132250),
     var(--project-image, none) center / cover;
 }
-#library.map-selected {
-  background:
-    linear-gradient(#10152546, #10152568),
-    var(--freedom-cover, linear-gradient(145deg, #526c9e, #152545)) center /
-      cover;
-}
 .map-name {
   margin-top: 8px;
   color: var(--map-color);
@@ -1800,7 +1820,7 @@ aside[data-key="settings"] .quick {
      --open and --picked are eased by selector-motion.js, so the length
      change follows the expand and fold. */
   --lift: min(clamp(80px, 9vw, 170px), var(--row-offset));
-  --base: calc(var(--row-offset) + var(--curve, 0%));
+  --base: var(--row-offset);
   --indent: calc(var(--base) - var(--lift) * var(--open, 0));
   position: relative;
   height: calc(var(--pitch) + var(--child) * var(--count) * var(--open, 0));
@@ -1808,6 +1828,7 @@ aside[data-key="settings"] .quick {
 }
 #projects button[data-project] {
   z-index: 2;
+  will-change: translate;
   height: var(--pitch);
   width: calc(100% - var(--indent));
   margin-left: var(--indent);
@@ -1816,9 +1837,12 @@ aside[data-key="settings"] .quick {
   position: absolute;
   right: 0;
   top: calc((var(--pitch) + var(--slot) * var(--child)) * var(--open, 0));
-  width: calc(100% - var(--base) - var(--bend, 0%) + var(--lift) * var(--open, 0) * (0.25 + 0.45 * var(--picked, 0)));
+  width: calc(100% - var(--base) + var(--lift) * var(--open, 0) * (0.25 + 0.45 * var(--picked, 0)));
   height: calc(var(--child) - 4px);
   opacity: min(1, var(--open, 0) * 1.2);
+}
+[aria-current="true"] :is(.chart-list button, .project-child) {
+  will-change: translate;
 }
 .chart-list button {
   --tint: color-mix(in srgb, var(--accent) 18%, #232833ee);
@@ -1840,14 +1864,39 @@ aside[data-key="settings"] .quick {
     radial-gradient(circle at 100% 100%, transparent 10px, var(--accent) 10.5px) 0 0 / 11px 11px no-repeat,
     radial-gradient(circle at 100% 0, transparent 10px, var(--accent) 10.5px) 0 100% / 11px 11px no-repeat,
     linear-gradient(90deg, var(--tint), transparent),
-    repeating-linear-gradient(60deg, transparent 0 86px, #ffffff1a 87px 88px),
-    repeating-linear-gradient(-60deg, transparent 0 86px, #ffffff1a 87px 88px),
     linear-gradient(var(--tint), var(--tint)) padding-box,
     var(--accent);
-  background-clip: padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, padding-box, padding-box, border-box;
   transition:
     box-shadow 0.2s,
     filter 0.15s;
+}
+.chart-pattern {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.chart-pattern::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -180px;
+  background: var(--tile) center top repeat;
+  opacity: .27;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.motion-off) [aria-current="true"] .chart-pattern::before {
+    animation: chart-rise var(--rise) linear infinite;
+  }
+}
+@keyframes chart-rise {
+  to { transform: translateY(-180px) }
+}
+body:has(#freedom[open]) #library .chart-pattern::before,
+body:has(#freedom[open]) #library .triangles path {
+  animation-play-state: paused;
 }
 .chart-list button:before {
   content: "◉";
@@ -1882,23 +1931,39 @@ aside[data-key="settings"] .quick {
 .chart-list button.graded {
   padding-left: 4em;
 }
-.chart-grade:not([hidden]) {
+.chart-list .chart-grade {
   position: absolute;
-  left: .55em;
+  left: .6em;
   top: 50%;
   transform: translateY(-50%);
-  width: 2.8em;
-  text-align: center;
-  border-radius: 3em;
-  font: italic 600 1em/1.35 Comfortaa;
-  background: #ebbe42;
-  color: #3a2924;
 }
-.chart-grade[data-grade="SS"] { background: #ff59ba; }
-.chart-grade[data-grade="S"] { background: #16d6da; }
-.chart-grade[data-grade="A"] { background: #82d926; }
-.chart-grade[data-grade="C"] { background: #cc82ff; }
-.chart-grade[data-grade="D"] { background: #ff5b69; }
+/* Share the grade palette between difficulty pills and local rankings. */
+[data-grade="SS"], [data-grade="S"], [data-medal="gold"] { --grade-color: #ffcc44; }
+[data-medal="silver"] { --grade-color: #cedbea; }
+[data-grade="A"] { --grade-color: #a5eb30; }
+[data-grade="B"] { --grade-color: #56baff; }
+[data-grade="C"] { --grade-color: #cc82ff; }
+[data-grade="D"] { --grade-color: #ff5b69; }
+[data-grade="F"] { --grade-color: #ac929d; }
+[data-medal="gold"], [data-medal="silver"] {
+  --medal-shine: linear-gradient(120deg, #0001 5%, #fff7 32%, transparent 49%, #0001 78%, #fff5);
+}
+.chart-grade:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.8em;
+  height: 1.4em;
+  border-radius: 1em;
+  font: 600 1em/1 Comfortaa, sans-serif;
+  color: color-mix(in srgb, var(--grade-color) 22%, #171822);
+  text-shadow: none;
+  background:
+    var(--medal-shine, none),
+    linear-gradient(60deg, transparent 67%, #ffffff20 67% 82%, transparent 82%),
+    linear-gradient(115deg, #0001 27%, transparent 27%),
+    var(--grade-color);
+}
 .chart-list b {
   color: white;
   font-size: 1.08em;
@@ -2044,7 +2109,8 @@ body.motion-off :is(.racing .row-art, .row-art:not(.loaded))::after {
 }
 .project-child {
   container-type: inline-size;
-  --accent: hsl(var(--hue) 90% 76%);
+  isolation: isolate;
+  box-shadow: inset 0 0 0 1px var(--accent);
   --tint: color-mix(in srgb, var(--accent) 28%, #232833ed);
   overflow: hidden;
   display: flex;
@@ -2087,18 +2153,8 @@ body.motion-off :is(.racing .row-art, .row-art:not(.loaded))::after {
 @container (max-width: 225px) {
   .project-child small span { display: none; }
 }
-.project-child::before {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  inset: 0;
-  background:
-    repeating-linear-gradient(60deg, transparent 0 55px, #c5abff38 56px 57px),
-    repeating-linear-gradient(-60deg, transparent 0 55px, #c5abff38 56px 57px);
-  mask-image: linear-gradient(90deg, transparent, #000);
-}
-.project-child {
-  box-shadow: inset 0 0 0 1px var(--accent);
+.project-child .chart-pattern {
+  left: var(--step);
 }
 #projects button:hover .row-art {
   filter: brightness(1.35);
@@ -2166,8 +2222,6 @@ body.motion-off :is(.racing .row-art, .row-art:not(.loaded))::after {
 }
 .actions #watch-chart {
   --accent: #ff85bc;
-  margin-left: auto;
-  margin-right: min(12vw, 270px);
 }
 .actions button[hidden] {
   display: none;

@@ -155,6 +155,7 @@
       </div>
     </main>
     <div id="library" hidden>
+      <div class="selector-background" aria-hidden="true"></div>
       <div class="details" aria-live="polite">
         <div class="summary">
           <div class="summary-inner">
@@ -174,8 +175,23 @@
           <i data-lucide="chevron-up"></i><span>Details</span>
         </button>
         <div class="transport">
-          <button id="info-tab">Details</button>
-          <button id="more-tab" hidden>Ranking</button>
+          <div class="detail-tabs">
+            <button id="info-tab">Details</button>
+            <button id="more-tab" hidden>Ranking</button>
+          </div>
+          <div id="rank-tools" hidden>
+            <label>Scope<select id="rank-scope">
+              <option value="local">Local</option>
+              <option value="replays">Replays</option>
+            </select></label>
+            <label>Sort<select id="rank-sort">
+              <option value="score">Score</option>
+              <option value="accuracy">Accuracy</option>
+              <option value="maxCombo">Combo</option>
+              <option value="time">Recent</option>
+            </select></label>
+            <button id="rank-mods" aria-pressed="false">Selected Mods</button>
+          </div>
           <button id="preview-toggle" hidden></button>
         </div>
         <div id="preview"></div>
@@ -228,9 +244,6 @@
         </button>
         <button class="action-tab" id="random">
           <i data-lucide="shuffle"></i><span>Random</span>
-        </button>
-        <button class="action-tab" data-page="settings">
-          <i data-lucide="settings"></i><span>Options</span>
         </button>
         <button id="watch-chart" class="action-tab" hidden>
           <i data-lucide="bot"></i><span>Autoplay</span>

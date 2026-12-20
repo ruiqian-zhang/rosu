@@ -1,4 +1,6 @@
 import { createCarousel } from "./selector-motion.js";
+import { setSelectorBackground } from "./selector-background.js";
+import countryFlag from "./china.svg";
 import "./music.js";
 import { installMixer } from "./mixer.js";
 import { installMenuSounds, menuSound, uiCue } from "./sounds.js";
@@ -67,7 +69,8 @@ import { pages } from "./pages";
 import { projectData } from "./project-data.js";
 import { projectImages } from "./project-images.js";
 import { openProjectPanel } from "./project-panel.js";
-import { renderDetails } from "./selector.js";
+import { renderDetails, missingReplayStats, recoverReplayStats } from "./selector.js";
+import { gradeFor, medalFor } from "./grades.js";
 const $ = (s) => document.querySelector(s);
 const icons = {
   Mail,
@@ -545,16 +548,7 @@ function panel(key) {
         <span class="banner">
         <span class="avatar"></span>
         <span>
-          <svg class="country-flag" viewBox="0 0 30 20" role="img" aria-label="China">
-            <rect width="30" height="20" fill="#de2910"/>
-            <g fill="#ffde00">
-              <path id="flag-star" d="M0-1 .225-.309 .951-.309 .364.118 .588.809 0 .382 -.588.809 -.364.118 -.951-.309 -.225-.309Z" transform="translate(5 5) scale(3)"/>
-              <use href="#flag-star" transform="translate(10 2) rotate(-121) scale(.33333) translate(-5 -5)"/>
-              <use href="#flag-star" transform="translate(12 4) rotate(-98) scale(.33333) translate(-5 -5)"/>
-              <use href="#flag-star" transform="translate(12 7) rotate(-74) scale(.33333) translate(-5 -5)"/>
-              <use href="#flag-star" transform="translate(10 9) rotate(-51) scale(.33333) translate(-5 -5)"/>
-            </g>
-          </svg>
+          <img class="country-flag" src="${countryFlag}" alt="China">
           ${pages.about[0]}
         </span>
           <span class="profile-rank">Global Ranking<b>#139,592</b></span>
@@ -700,6 +694,30 @@ for (const set of beatmaps)
   });
 for (const name of new Set(projects.map((p) => p.category)))
   $("#group").add(new Option(name, name));
+let watchMotion;
+function setAutoplayVisible(visible) {
+  const watch = $("#watch-chart");
+  if (watchMotion ? visible === !watch.inert : visible === !watch.hidden) return;
+  watchMotion?.cancel();
+  watchMotion = null;
+  const animate = screen === "projects" && !$("#library").hidden &&
+    !document.body.classList.contains("departing") && settings.motion && !reducedMotion.matches;
+  watch.inert = !visible;
+  watch.hidden = !visible && !animate;
+  if (!animate) return;
+  const rest = getComputedStyle(watch).translate;
+  watchMotion = watch.animate(
+    { translate: visible ? ["0 155%", rest] : [rest, "0 155%"] },
+    { duration: visible ? 300 : 190, easing: visible ? "ease-out" : "ease-in" },
+  );
+  watchMotion.onfinish = () => {
+    watch.hidden = !visible;
+    watchMotion = null;
+  };
+  watchMotion.oncancel = e => {
+    if (e.target === watchMotion) watchMotion = null;
+  };
+}
 function updateProject(animate = false) {
   const matches = visibleProjects();
   const empty = !matches.length;
@@ -725,6 +743,7 @@ function updateProject(animate = false) {
         )
         .join("");
   const playable = !!set;
+  setSelectorBackground(set?.cover ?? null);
   // The phone selection card shows the project's picture behind its title.
   const image = !empty && projects[project].image;
   $("#library").style.setProperty("--project-image", image ? 'url("' + image + '")' : "none");
@@ -732,9 +751,9 @@ function updateProject(animate = false) {
     setBeatmap(set);
     $("#library").style.setProperty("--freedom-cover", 'url("' + set.cover + '")');
   }
-  if (!empty) renderDetails(projects[project], playable ? set.difficulties[selectedMap] : null, mods.speed);
+  if (!empty) renderDetails(projects[project], playable ? set.difficulties[selectedMap] : null, mods);
   $("#mods").hidden = false;
-  $("#watch-chart").hidden = !playable;
+  setAutoplayVisible(playable);
   // Upright phones keep a music toggle in the details sheet.
   $("#preview-toggle").hidden = !playable || !upright.matches;
   $("#library").classList.toggle("map-selected", playable);
@@ -932,23 +951,57 @@ function refreshGrades() {
   const set = setOf(project);
   set.rows.forEach((row, i) => {
     const badge = row.querySelector(".chart-grade");
-    const id = set.difficulties[i][1];
-    let grade;
+    const map = set.difficulties[i];
+    let best;
     try {
-      grade = JSON.parse(localStorage.getItem("rui.results." + id))?.[0]?.grade;
+      best = JSON.parse(localStorage.getItem("rui.results." + map[1]))?.[0];
     } catch {
-      // Old or invalid records may not have a grade.
+      // Ignore damaged records.
     }
-    badge.hidden = !["SS", "S", "A", "B", "C", "D"].includes(grade);
-    badge.textContent = badge.hidden ? "" : grade;
-    badge.dataset.grade = badge.textContent;
+    badge.hidden = !Number.isFinite(best?.accuracy);
     row.classList.toggle("graded", !badge.hidden);
+    if (badge.hidden) return;
+    function paintGrade(score) {
+      const grade = gradeFor(score, map[2]);
+      const medal = medalFor(grade, score.mods);
+      badge.dataset.grade = badge.textContent = grade;
+      badge.dataset.medal = medal;
+      badge.title = medal ? medal + " " + grade : grade;
+    }
+    paintGrade(best);
+    if (missingReplayStats(best)) {
+      recoverReplayStats(map, best).then(stats => paintGrade({ ...best, ...stats }));
+    }
   });
+}
+// Build one seamless tile per child row. Only the painted layer moves,
+// so scrolling or changing the selection never regenerates its pattern.
+function triangleTile(color) {
+  let paths = "";
+  for (let i = 0; i < 13; i++) {
+    const x = 80 + Math.floor(Math.random() * 640);
+    const y = Math.floor(Math.random() * 180);
+    const half = Math.round((i % 2 ? 12 : 42) + Math.random() * 34);
+    const height = Math.round(half * Math.sqrt(3));
+    const triangle = top => `M${x} ${top}l${half} ${height}h-${2 * half}Z`;
+    paths += triangle(y);
+    if (y + height > 180) paths += triangle(y - 180);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="180"><path d="${paths}" fill="none" stroke="${color}" stroke-width="1.4"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+function addTrianglePattern(row, color) {
+  row.style.setProperty("--accent", color);
+  const pattern = document.createElement("i");
+  pattern.className = "chart-pattern";
+  pattern.setAttribute("aria-hidden", "true");
+  pattern.style.setProperty("--tile", triangleTile(color));
+  pattern.style.setProperty("--rise", 8 + Math.random() * 8 + "s");
+  row.prepend(pattern);
 }
 for (const set of beatmaps) set.rows = set.difficulties.map(([label, , , , , , , , color], index) => {
   const { stars } = set;
   const row = document.createElement("button");
-  row.style.setProperty("--accent", color);
   if (stars[index] >= 6.5) row.style.setProperty("--badge-ink", "#ffdf62");
   const strip = Array.from({ length: 10 }, (_, slot) => {
     const fraction = Math.min(1, Math.max(0, stars[index] - slot));
@@ -962,6 +1015,7 @@ for (const set of beatmaps) set.rows = set.difficulties.map(([label, , , , , , ,
     '</strong><span aria-hidden="true">' +
     strip +
     "</span></small>";
+  addTrianglePattern(row, color);
   row.onclick = () => selectMap(set, index);
   return row;
 });
@@ -1011,7 +1065,7 @@ const rows = projects.map(({ title, tag, image }, i) => {
     return entry;
   }
   entry.className = "project-entry";
-  entry.style.setProperty("--hue", [250, 186, 332, 84, 320][i % 5]);
+  const hue = [250, 186, 332, 84, 320][i % 5];
   const child = document.createElement("button");
   child.className = "project-child";
   child.setAttribute("aria-haspopup", "dialog");
@@ -1022,6 +1076,7 @@ const rows = projects.map(({ title, tag, image }, i) => {
   child.innerHTML = `<span>${tag.split(" · ")[1]}</span>
     <small><strong>★ ${tools.length} tools</strong><span aria-hidden="true">${stars}</span>
     <em>${label} · ${value}</em></small><b>View project ›</b>`;
+  addTrianglePattern(child, `hsl(${hue} 90% 76%)`);
   child.onclick = () => {
     if (project === i) showProject();
   };
@@ -1313,7 +1368,7 @@ function enterProjects() {
       );
     }
   } else {
-    move($(".actions"), "translateY(110%)");
+    move($(".actions"), "translateY(175%)");
     document.querySelectorAll(".action-tab").forEach((button, i) => {
       move(
         button,
@@ -1322,7 +1377,7 @@ function enterProjects() {
       );
     });
   }
-  move($("#music-disc"), "scale(.25)");
+  move($("#music-disc"), "translateY(120%)");
   const center = list.scrollTop + list.clientHeight / 2;
   for (const { row, top } of carousel.cards) {
     const distance = top - center;
@@ -1344,12 +1399,19 @@ function slideBack(library) {
     duration: 440,
     easing: "cubic-bezier(.32, 0, .16, 1)",
   };
-  const outgoing = library.animate(
-    { transform: ["translateX(0)", "translateX(100vw)"], opacity: [1, 0] },
-    { ...timing, fill: "forwards" },
+  // Only the backdrop fades. The bottom controls travel straight down.
+  const outgoing = $(".selector-background").animate(
+    { opacity: [1, 0] }, { ...timing, fill: "forwards" },
   );
+  const down = phoneLayout.matches
+    ? [...library.querySelectorAll("#back, #watch-chart, #music-disc")]
+    : [$(".actions"), $("#music-disc")];
   returnAnimations = [
     outgoing,
+    ...[...library.querySelectorAll(".details, .collection")].map(el =>
+      el.animate({ translate: ["0 0", "100vw 0"], opacity: [1, 0] }, timing)),
+    ...down.filter(el => !el.hidden).map(el =>
+      el.animate({ translate: [getComputedStyle(el).translate, "0 175%"] }, timing)),
     $(".menu-row").animate(
       { translate: ["-100vw 0", "0 0"], opacity: [0, 1] },
       timing,
@@ -1456,7 +1518,11 @@ document.addEventListener("keydown", (e) => {
   screenTo("menu");
 }, true);
 $("#home").onclick = () => screenTo(screen === "projects" ? "menu" : "intro");
-$("#back").onclick = () => screenTo("menu");
+$("#back").onclick = () => {
+  const game = $("#freedom[open]");
+  if (game) game.close();
+  else screenTo("menu");
+};
 document.onkeydown = (e) => {
   if (modal.open || document.querySelector("#freedom[open]") || e.repeat)
     return;
@@ -1527,6 +1593,7 @@ drawIcons();
 const snow = $("#snow").getContext("2d"),
   menuRing = $("#spectrum").getContext("2d"),
   projectRing = $("#project-spectrum").getContext("2d");
+const gameDialog = $("#freedom");
 $("#music-disc .face").prepend($("#disc .triangles").cloneNode(true));
 const flakes = Array.from({ length: 110 }, () => [
   Math.random(),
@@ -1547,7 +1614,8 @@ let ringDrawn = true;
 let last = -100;
 function frame(ms) {
   requestAnimationFrame(frame);
-  if (ms - last < 32) return;
+  // The opaque player covers both canvases. Keep the GPU free for the field.
+  if (gameDialog.open || ms - last < 32) return;
   last = ms;
   const t = settings.motion && !reducedMotion.matches ? ms / 1000 : 0;
   if (snow.canvas.width !== innerWidth || snow.canvas.height !== innerHeight) {

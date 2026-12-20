@@ -1,0 +1,166 @@
+import "./preparation.css";
+import { channelVolume, setChannel } from "./mixer.js";
+
+const channels = { music: 1, hitsound: 3 };
+
+function slider(key, label) {
+  const range =
+    key === "sensitivity"
+      ? 'min="0.1" max="6" step="0.1"'
+      : 'min="0" max="100"';
+  return `<label><span>${label}</span><output></output>
+    <input type="range" name="${key}" ${range} aria-label="${label}"></label>`;
+}
+
+export function createPreparation(game) {
+  const screen = document.createElement("div");
+  screen.id = "preparation";
+  screen.hidden = true;
+  screen.innerHTML = `
+    <div class="prep-map">
+      <b class="prep-logo">rosu!</b>
+      <h2></h2><div class="prep-artist"></div>
+      <div class="prep-cover"></div>
+      <div class="prep-difficulty"></div><b class="prep-stars"></b>
+      <dl><dt>Mapper</dt><dd></dd><dt>Tempo</dt><dd></dd></dl>
+    </div>
+    <div class="prep-settings">
+      <section><h3>Visual settings</h3>
+        ${slider("dim", "Background dim")}${slider("blur", "Background blur")}
+      </section>
+      <section><h3>Audio settings</h3>
+        ${slider("music", "Music volume")}${slider("hitsound", "Hitsound volume")}
+      </section>
+      <section><h3>Input settings</h3>
+        ${slider("sensitivity", "Cursor sensitivity")}
+        <label>Disable mouse buttons<input name="disableMouse" type="checkbox"></label>
+        <label>Disable taps<input name="disableTouch" type="checkbox"></label>
+      </section>
+    </div>`;
+  const skip = document.createElement("button");
+  skip.id = "skip-intro";
+  skip.hidden = true;
+  skip.title = "Skip intro (Space)";
+  skip.setAttribute("aria-keyshortcuts", "Space");
+  skip.innerHTML = '<span aria-hidden="true"><i></i><i></i><i></i></span>Skip';
+  game.append(screen, skip);
+
+  const find = (selector) => screen.querySelector(selector);
+  const controls = find(".prep-settings");
+  const bar = document.querySelector("#library .actions");
+  const library = bar.parentElement;
+  const next = bar.nextSibling;
+  const phone = matchMedia("(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 760px)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const motion = () => !reduced.matches && !document.body.classList.contains("motion-off");
+  const bottomControl = (button) =>
+    !button.hidden && (!phone.matches || !button.matches("#mods, #random"));
+
+  function slide(element, out) {
+    // Translate independently of the selector's skew. Sliding controls stay
+    // visible only for the animation and are inert throughout preparation.
+    const visible = { translate: getComputedStyle(element).translate, visibility: "visible" };
+    const below = {
+      translate: element === bar ? "0 calc(100% + min(10vw, 200px))" : "0 150%",
+      visibility: "visible",
+    };
+    element.animate(out ? [visible, below] : [below, visible], {
+      id: "prep-controls",
+      duration: out ? 280 : 380,
+      easing: out ? "cubic-bezier(.4,0,1,1)" : "cubic-bezier(.2,.8,.25,1)",
+    });
+  }
+  function mountBar(fromSelector = false) {
+    // Finish outstanding selector entrances on a quick double-click.
+    for (const element of [bar, ...bar.children])
+      for (const animation of element.getAnimations()) animation.cancel();
+    screen.classList.remove("leaving");
+    screen.classList.add("loading");
+    screen.append(bar);
+    screen.hidden = false;
+    for (const button of bar.children) {
+      if (button.id === "back") continue;
+      button.inert = true;
+      if (fromSelector && motion() && bottomControl(button)) slide(button, true);
+    }
+  }
+  function paint(input) {
+    const value = input.value + (input.name === "sensitivity" ? "×" : "%");
+    input.previousElementSibling.textContent = value;
+    input.setAttribute("aria-valuetext", value);
+    input.style.setProperty(
+      "--fill",
+      (100 * (input.value - input.min)) / (input.max - input.min) + "%",
+    );
+  }
+  function show({ map, choice, rating, settings, onInteract }) {
+    find("h2").textContent = map.title;
+    find(".prep-artist").textContent = map.artist;
+    find(".prep-difficulty").textContent = map.difficulties[choice][0];
+    find(".prep-stars").textContent =
+      "★ " + (rating ?? map.stars[choice]).toFixed(2);
+    find("dd").textContent = map.creator;
+    find("dd:last-child").textContent = map.bpm + " BPM";
+    for (const input of controls.querySelectorAll("input")) {
+      const channel = channels[input.name];
+      if (input.type === "checkbox") input.checked = settings[input.name];
+      else {
+        input.value = channel ? channelVolume(channel) : settings[input.name];
+        paint(input);
+      }
+    }
+    controls.oninput = ({ target }) => {
+      const key = target.name;
+      const toggle = target.type === "checkbox";
+      if (!toggle) paint(target);
+      if (channels[key]) setChannel(channels[key], target.valueAsNumber);
+      else {
+        settings[key] = toggle ? target.checked : target.valueAsNumber;
+        localStorage.setItem("prefs", JSON.stringify(settings));
+      }
+      onInteract();
+    };
+    controls.onpointerdown = (event) => {
+      event.target.setPointerCapture(event.pointerId);
+      onInteract(true);
+    };
+    controls.onlostpointercapture = controls.onpointercancel = () =>
+      onInteract(false);
+    controls.onscroll = controls.onkeydown = () => onInteract();
+    if (bar.parentElement !== screen) mountBar();
+    screen.classList.remove("loading");
+    controls.scrollTop = 0;
+  }
+  function hide() {
+    if (bar.parentElement === screen) {
+      library.insertBefore(bar, next);
+      for (const button of bar.children) button.inert = false;
+    }
+    screen.hidden = true;
+    skip.hidden = true;
+  }
+  function returnToSelector() {
+    const stayed = bar.parentElement === screen && !screen.classList.contains("leaving");
+    hide();
+    if (!motion() || library.hidden) return;
+    // After a full run the bar was restored behind the opaque dialog. Bring
+    // it back on close, not while the player still covers it.
+    if (!stayed && !phone.matches) return slide(bar, false);
+    for (const button of bar.children) {
+      if (!bottomControl(button) || (stayed && button.id === "back")) continue;
+      const outgoing = button.getAnimations().find(a => a.id === "prep-controls");
+      if (outgoing) outgoing.reverse();
+      else slide(button, false);
+    }
+  }
+  let restored = false;
+  game.addEventListener("beforetoggle", (event) => {
+    restored = event.newState === "closed";
+    if (restored) returnToSelector();
+  });
+  game.addEventListener("close", () => {
+    if (!restored && !game.open) returnToSelector();
+    restored = false;
+  });
+  return { mountBar, show, leave: () => screen.classList.add("leaving"), hide, skip };
+}

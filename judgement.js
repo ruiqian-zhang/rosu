@@ -8,6 +8,7 @@ export function createRun(chart, auto, hitSound = () => {}) {
   const { objects, windows, radius } = chart;
   const stats = {
     health: 100,
+    healthDepleted: false,
     failed: false,
     score: 0,
     combo: 0,
@@ -27,9 +28,12 @@ export function createRun(chart, auto, hitSound = () => {}) {
 
   function changeHealth(amount) {
     stats.health = Math.max(0, Math.min(100, stats.health + amount));
-    if (!stats.health && !chart.noFail) {
-      stats.failed = true;
-      stats.finished = true;
+    if (!stats.health) {
+      stats.healthDepleted = true;
+      if (!chart.noFail) {
+        stats.failed = true;
+        stats.finished = true;
+      }
     }
   }
 

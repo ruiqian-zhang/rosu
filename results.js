@@ -1,3 +1,4 @@
+import { gradeFor, medalFor } from "./grades.js";
 import "./results.css";
 import {
   createElement,
@@ -41,7 +42,23 @@ function leaderboard(key, entry) {
   return { html, kept: scores.map((s) => s.time) };
 }
 
-const gradeTones = { SS: "#ff59ba", S: "#16d6da", A: "#82d926", B: "#56baff", C: "#cc82ff", D: "#ff5b69" };
+export function exitResults(root, callback) {
+  const bar = root.querySelector(".result-actions");
+  if (bar?.inert) return;
+  if (!bar || document.body.classList.contains("motion-off") ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches) return callback();
+  bar.inert = true;
+  const slide = bar.animate(
+    [{ translate: getComputedStyle(bar).translate }, { translate: "0 calc(100% + 2vh)" }],
+    { duration: 160, easing: "ease-in" },
+  );
+  function finish() {
+    bar.inert = false;
+    if (!root.hidden && bar.isConnected) callback();
+  }
+  slide.finished.then(finish, finish);
+}
+
 // saved: a ranking entry being reopened. It keeps its own date and is not
 // recorded again. Returns the new entry's time and the times still ranked.
 export function showResults(root, run, [name, id], rating, map, mods, retries, saved = null) {
@@ -51,26 +68,16 @@ export function showResults(root, run, [name, id], rating, map, mods, retries, s
   const { score, accuracy, maxCombo, counts } = run.stats ?? {
     score: Number(saved.score),
     accuracy: Number(saved.accuracy),
-    maxCombo: null,
+    maxCombo: saved.maxCombo ?? null,
     counts: null,
   };
   const all = run.objects,
     total = all.length,
     hits = known ? total - counts[0] : null;
   const shown = (value, text) => (value == null ? "—" : (text ?? fmt(value)));
-  const [grade, tone] = !known
-    ? [saved.grade, gradeTones[saved.grade] ?? "#ff5b69"]
-    : accuracy === 100
-      ? ["SS", "#ff59ba"]
-      : accuracy >= 95 && !counts[0]
-        ? ["S", "#16d6da"]
-        : accuracy >= 90
-          ? ["A", "#82d926"]
-          : accuracy >= 80
-            ? ["B", "#56baff"]
-            : accuracy >= 70
-              ? ["C", "#cc82ff"]
-              : ["D", "#ff5b69"];
+  const healthDepleted = (run.stats ?? saved).healthDepleted;
+  const grade = gradeFor({ accuracy, maxCombo, mods, healthDepleted, grade: saved?.grade }, total);
+  const medal = medalFor(grade, mods);
   const coverage = (label, items) =>
     card(
       label,
@@ -84,7 +91,7 @@ export function showResults(root, run, [name, id], rating, map, mods, retries, s
   const time = saved?.time ?? Date.now();
   const { html: ranks, kept } = leaderboard(
     "rui.results." + id,
-    mods.watch || saved ? null : { time, score, accuracy, grade, replay: true },
+    mods.watch || saved ? null : { time, score, accuracy, grade, maxCombo, mods, healthDepleted, replay: true },
   );
   const tags = [
     mods.watch && "Autoplay",
@@ -97,7 +104,9 @@ export function showResults(root, run, [name, id], rating, map, mods, retries, s
   ]
     .filter(Boolean)
     .join(" · ");
-  root.style.setProperty("--grade", tone);
+  root.dataset.grade = grade;
+  root.dataset.medal = medal;
+  root.style.setProperty("--grade", "var(--grade-color)");
   root.innerHTML = `
  <div class="report">
  <div class="report-map"><strong>LOCAL</strong> ${tags}<h1>${map.title}</h1>${map.artist}
@@ -118,16 +127,16 @@ export function showResults(root, run, [name, id], rating, map, mods, retries, s
  )}${card("Retries", shown(retries))}</div>
  </div>
  <div class="grade-panel">
- <svg viewBox="0 0 240 240" role="img" aria-label="Grade ${grade}">
+ <svg viewBox="0 0 240 240" role="img" aria-label="Grade ${medal ? medal + " " : ""}${grade}">
  <defs><linearGradient id="letter" x2="0" y2="1"><stop stop-color="var(--grade)"/><stop offset="1" stop-color="color-mix(in srgb,var(--grade),black 46%)"/></linearGradient></defs>
  <g fill="none" stroke-linecap="round" stroke-width="11" transform="rotate(-90 120 120)">
  <circle cx="120" cy="120" r="108" stroke="#ffffff22"/>
  ${[
-   [0, 69, "#ff5e5c"],
-   [69, 79, "#ff9758"],
-   [79, 89, "#ebbb38"],
-   [89, 95, "#85dc29"],
-   [95, 100, tone],
+   [0, 70, "#ff5e5c"],
+   [70, 80, "#ff9758"],
+   [80, 90, "#ebbb38"],
+   [90, 95, "#85dc29"],
+   [95, 100, "var(--grade)"],
  ]
    .map(([a, b, c]) =>
      accuracy > a

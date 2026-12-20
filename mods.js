@@ -65,9 +65,8 @@ const rates = { ht: 0.75, dc: 0.75, dt: 1.5, nc: 1.5 };
 const phone = matchMedia(
   "(orientation: portrait) and (max-width: 760px), (orientation: landscape) and (max-height: 560px)",
 );
-// The bar buttons that make way while the panel is open: Random and Options
-// give their place to Reset, Autoplay and the disc theirs to the readouts.
-const makingWay = '#random, [data-page="settings"], #watch-chart, #music-disc';
+// Random gives its place to Reset, Autoplay and the disc to the readouts.
+const makingWay = "#random, #watch-chart, #music-disc";
 const snappy = "cubic-bezier(0.22, 0.78, 0.21, 1)";
 
 // `bar` is the page's bottom bar (.actions). Its #back and #mods close the
@@ -244,14 +243,14 @@ export function openMods(initial, callback, metadata = {}, motion = true, bar) {
     // Slide in screen space, ahead of each button's own skew.
     const rest = (element) =>
       getComputedStyle(element).transform.replace("none", "");
-    const low = (element) => "translateY(14px) " + rest(element);
+    const low = (element) => "translateY(calc(100% + 3dvh + 16px)) " + rest(element);
     const running = [];
     leaving.forEach((element, index) =>
       running.push(
         element.animate(
           [
-            { opacity: 1, transform: rest(element) || "none" },
-            { opacity: 0, transform: low(element) },
+            { transform: rest(element) || "none" },
+            { transform: low(element) },
           ],
           {
             duration: 220,
@@ -391,6 +390,12 @@ export function openMods(initial, callback, metadata = {}, motion = true, bar) {
   const columns = [...list.querySelectorAll(".mod-group")];
   const duration = 500;
   const stagger = 34;
+  if (!docked) animations.push(
+    footer.animate(
+      [{ translate: "0 calc(100% + 2vh)" }, { translate: "0 0" }],
+      { duration, easing: snappy },
+    ),
+  );
   list.classList.add("slicing");
   columns.forEach((column, index) => {
     const offset = (index * stagger) / duration;

@@ -1,0 +1,308 @@
+#preparation {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding-bottom: 6dvh;
+  text-shadow: 0 2px 4px #10051999;
+}
+/* Fade the artwork separately so the selector bar stays solid on entry. */
+#preparation::before {
+  content: "";
+  position: absolute;
+  inset: -3vmin;
+  background:
+    linear-gradient(90deg, #12091a4d, #130b1840 60%, #140b1c77),
+    var(--freedom-cover) center / cover;
+  filter: blur(1.4vmin);
+  animation: prep-in 0.35s ease-out;
+}
+#preparation.loading::before,
+#preparation.loading :is(.prep-map, .prep-settings) {
+  display: none;
+}
+#preparation.loading,
+#preparation.leaving,
+#preparation.leaving #back {
+  pointer-events: none;
+}
+#preparation.loading #back {
+  pointer-events: auto;
+}
+#preparation.leaving::before,
+#preparation.leaving :is(.prep-map, .prep-settings) {
+  animation: prep-out 0.4s ease-in both;
+}
+#preparation .actions {
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(52px, 6.2dvh, 76px);
+  text-shadow: none;
+}
+/* Retain the original flex spacing even on narrow, centered layouts. */
+#preparation .actions > :not(#back) {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.motion-off) #preparation.leaving .actions {
+    animation: prep-bar-out 0.35s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+}
+.prep-map {
+  position: relative;
+  text-align: center;
+  width: min(41vw, 55vmin);
+  font: 600 clamp(15px, 2.15vmin, 28px)/1.4 Comfortaa;
+  animation: prep-rise 0.52s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+.prep-logo {
+  display: grid;
+  place-items: center;
+  width: 8.6vmin;
+  aspect-ratio: 1;
+  margin: 0 auto 2.4vmin;
+  border: 0.36vmin solid white;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ff9bc7, #ea368c);
+  box-shadow:
+    0 0 0 0.5vmin #ffb1d944,
+    0 0 3vmin #ff479980;
+  font: 600 2.95vmin Fredoka;
+}
+.prep-map h2 {
+  font: 600 1.45em/1.25 Comfortaa;
+  text-wrap: balance;
+}
+.prep-artist {
+  margin-top: 0.35em;
+}
+.prep-cover {
+  width: 82%;
+  height: 8vmin;
+  margin: 1.4vmin auto;
+  border-radius: 1.2vmin;
+  background: var(--freedom-cover) center / cover;
+  box-shadow: 0 4px 14px #18092140;
+}
+.prep-stars {
+  display: inline-block;
+  background: #ff60a4;
+  color: #261124;
+  text-shadow: none;
+  padding: 0.18em 0.8em;
+  border-radius: 2em;
+  font: 600 0.66em Fredoka;
+}
+.prep-map dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  text-align: left;
+  margin: 4vmin auto 0;
+  font-size: 0.68em;
+}
+.prep-map dt {
+  opacity: 0.82;
+}
+.prep-map dd {
+  margin-left: 1.2em;
+}
+.prep-settings {
+  position: absolute;
+  inset: 3dvh 0 max(10dvh, 68px) auto;
+  width: clamp(268px, 20vw, 440px);
+  padding: 0 1.4vw;
+  overflow: auto;
+  scrollbar-color: #ff9db3 transparent;
+  font: 400 clamp(13px, 0.84vw, 18px) Comfortaa;
+  animation: prep-slide 0.45s ease-out both;
+}
+.prep-settings section {
+  margin-bottom: 2.4dvh;
+  border-radius: 0.6em;
+  padding: 1.25em;
+  background: #130d214a;
+  font: inherit;
+}
+.prep-settings h3 {
+  margin: 0;
+  color: white;
+  font-size: 1.05em;
+  text-transform: uppercase;
+}
+.prep-settings label {
+  margin-top: 1.35em;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  gap: 0.35em;
+  cursor: pointer;
+}
+.prep-settings output {
+  font: 600 1em Fredoka;
+  color: #ffda73;
+}
+.prep-settings input {
+  appearance: none;
+  max-width: none;
+  margin: 0;
+  width: 100%;
+  height: 1.25em;
+  font-size: inherit;
+  --gold: #ffcf28;
+}
+.prep-settings input[type="range"] {
+  grid-column: 1/-1;
+  background: linear-gradient(
+      to right,
+      var(--gold) var(--fill),
+      #20192a var(--fill)
+    )
+    center / 100% 0.34em no-repeat;
+}
+.prep-settings input::-webkit-slider-thumb {
+  appearance: none;
+  width: 2.6em;
+  height: 1em;
+  border-radius: 2em;
+  background: var(--gold);
+}
+.prep-settings input::-moz-range-thumb {
+  width: 2.6em;
+  height: 1em;
+  border: none;
+  border-radius: 2em;
+  background: var(--gold);
+}
+.prep-settings input[type="checkbox"] {
+  width: 2.8em;
+  border-radius: 2em;
+  border: 0.16em solid var(--gold);
+  background: radial-gradient(
+    circle at 0.53em center,
+    var(--gold) 0.36em,
+    transparent 0.4em
+  );
+}
+.prep-settings input:checked {
+  background: radial-gradient(
+      circle at calc(100% - 0.53em) center,
+      #382338 0.36em,
+      transparent 0.4em
+    )
+    var(--gold);
+}
+#skip-intro {
+  position: absolute;
+  bottom: 26%;
+  flex-direction: column;
+  width: clamp(55px, 8vmin, 90px);
+  aspect-ratio: 1;
+  background: linear-gradient(
+    115deg,
+    #ffe070 16%,
+    #dbb22c 17% 78%,
+    #c49923 79%
+  );
+  border-radius: 24%;
+  color: white;
+  text-shadow: 0 2px #75451499;
+  font: 600 clamp(11px, 1.3vmin, 16px) Fredoka;
+  text-transform: uppercase;
+  gap: 0.8em;
+  animation: prep-in 0.18s ease-out;
+}
+#skip-intro span {
+  display: flex;
+  gap: 0.55em;
+  margin-right: 0.4em;
+}
+#skip-intro i {
+  width: 1.1em;
+  height: 1.1em;
+  border: solid white;
+  border-width: 0.32em 0.32em 0 0;
+  transform: rotate(45deg);
+  filter: drop-shadow(1px 1px #75451499);
+}
+#skip-intro::after {
+  content: "";
+  position: absolute;
+  top: 125%;
+  width: 40vw;
+  height: 0.5vmin;
+  border-radius: 5px;
+  background: #dbb22c;
+  transform: scaleX(var(--remaining, 1));
+  pointer-events: none;
+}
+@keyframes prep-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes prep-rise {
+  from {
+    opacity: 0;
+    translate: 0 4vh;
+  }
+}
+@keyframes prep-slide {
+  from {
+    opacity: 0;
+    translate: 20% 0;
+  }
+}
+@keyframes prep-out {
+  to {
+    opacity: 0;
+    scale: 1.035;
+  }
+}
+@keyframes prep-bar-out {
+  to {
+    translate: 0 calc(100% + 3dvh + 12px);
+  }
+}
+@media (max-width: 950px) {
+  .prep-map {
+    margin-right: 30vw;
+    width: 53vw;
+  }
+}
+@media (max-height: 520px) {
+  .prep-map {
+    font-size: 3.65vmin;
+  }
+  .prep-map dl {
+    margin-top: 1.5vmin;
+  }
+  .prep-settings {
+    width: min(37vw, 270px);
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #preparation .actions {
+    height: 46px;
+    bottom: 8px;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  /* Replace the selector grid's final 64px row while waiting for rotation. */
+  #preparation .actions {
+    --half: calc((100vw - 18px - 8px - 124px) / 2);
+    display: flex;
+    padding: 0;
+    height: 64px;
+    background: none;
+  }
+  #preparation .actions > :is(#mods, #random) {
+    display: none;
+  }
+  #preparation .actions #watch-chart {
+    position: absolute;
+    left: 0;
+  }
+}

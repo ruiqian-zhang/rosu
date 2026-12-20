@@ -1,3 +1,5 @@
+import { createRun } from "./judgement.js";
+
 // Replays of ranked local runs, kept in IndexedDB because a run's input
 // frames are far larger than localStorage allows. Each record is keyed by the
 // difficulty's score id and the score's time, matching its ranking entry.
@@ -46,6 +48,17 @@ export function saveReplay(id, time, record) {
 }
 export function loadReplay(id, time) {
   return transact("readonly", (store) => store.get(key(id, time)));
+}
+export function scoreReplay(chart, frames) {
+  const run = createRun(chart, false);
+  const at = { x: 256, y: 192 };
+  for (const [t, x, y, held] of frames) {
+    at.x = x;
+    at.y = y;
+    if (held === null) run.tap(t, at);
+    else run.update(t, at, held);
+  }
+  return run;
 }
 // Drop replays whose scores fell out of the difficulty's top ten.
 export async function pruneReplays(id, keep) {

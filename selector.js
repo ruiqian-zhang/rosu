@@ -8,6 +8,9 @@ import {
   createElement,
 } from "lucide";
 import "./selector.css";
+import { rankRow } from "./ranking.js";
+import { parseChart } from "./chart.js";
+import { loadReplay, scoreReplay, unpackFrames } from "./replays.js";
 
 const $ = (s) => document.querySelector(s);
 const charts = import.meta.glob("./autoplay/**/*.txt", {
@@ -53,13 +56,109 @@ async function density(element, path, duration) {
 // The tab picked on a beatmap (Details or Ranking) carries over to the next
 // beatmap for the session. Projects only show Details but leave it alone.
 let ranking = false;
+// Measure both tabs only when their layout changes. The shared underline can
+// then reverse mid-slide without any per-click measurement or rounded widths.
+const tabs = $(".detail-tabs");
+const tabSize = new ResizeObserver(() => {
+  const info = $("#info-tab").getBoundingClientRect();
+  const more = $("#more-tab").getBoundingClientRect();
+  if (!info.width) return;
+  tabs.style.setProperty("--details-width", info.width + "px");
+  if (more.width) {
+    tabs.style.setProperty("--ranking-left", more.left - info.left + "px");
+    tabs.style.setProperty("--ranking-width", more.width + "px");
+  }
+});
+tabSize.observe(tabs);
+tabSize.observe($("#info-tab"));
+tabSize.observe($("#more-tab"));
 
-export function renderDetails(entry, map, speed) {
+// Older entries kept combo and mod information only in the replay. Recover
+// it once, on demand, without changing the player's saved scores.
+const legacyStats = new Map();
+export function missingReplayStats(score) {
+  return score?.replay &&
+    (score.maxCombo == null || (score.mods?.nf && score.healthDepleted == null));
+}
+export function recoverReplayStats(map, score) {
+  const key = map[1] + ":" + score.time;
+  if (!legacyStats.has(key))
+    legacyStats.set(key, replayStats(map, score).catch(() => ({})));
+  return legacyStats.get(key);
+}
+async function replayStats(map, score) {
+  const saved = await loadReplay(map[1], score.time);
+  if (!saved?.frames) return { replay: false };
+  const chart = parseChart(await charts[map[10]](), saved.mods);
+  const { stats } = scoreReplay(chart, unpackFrames(saved.frames));
+  return { mods: saved.mods, maxCombo: stats.maxCombo, healthDepleted: stats.healthDepleted };
+}
+
+// The summary skews from its top right. The controls and rows skew about
+// their centres, so measure each centre from that same origin, gaps included.
+let edgeFrame;
+const edgeObserver = new ResizeObserver(() => {
+  cancelAnimationFrame(edgeFrame);
+  edgeFrame = requestAnimationFrame(positionEdges);
+});
+function positionEdges() {
+  const origin = $("#library .summary").getBoundingClientRect().top;
+  const rows = [...document.querySelectorAll("#preview > :is(.slab,.rank-row)")];
+  if (!$("#rank-tools").hidden) rows.unshift($("#rank-tools"));
+  const centers = rows.map(row => {
+    const target = row.id === "rank-tools" ? $("#rank-mods") : row;
+    const rect = target.getBoundingClientRect();
+    return rect.top + rect.height / 2 - origin;
+  });
+  rows.forEach((row, i) => {
+    const y = centers[i].toFixed(2) + "px";
+    if (row.style.getPropertyValue("--edge-y") !== y)
+      row.style.setProperty("--edge-y", y);
+  });
+}
+function alignEdges(preview) {
+  edgeObserver.disconnect();
+  edgeObserver.observe($("#library .summary"));
+  edgeObserver.observe($("#library .transport"));
+  edgeObserver.observe($("#rank-tools"));
+  for (const row of preview.children) edgeObserver.observe(row);
+}
+
+function matchesMods(saved, current) {
+  if (!saved) return false;
+  return (saved.speed ?? 1) === current.speed &&
+    ["easy", "hard", "hidden", "nf", "mirror", "pitch"].every(
+      key => !!saved[key] === !!current[key],
+    );
+}
+
+export function renderDetails(entry, map, mods) {
+  const { speed } = mods;
+  const tools = $("#rank-tools"), scope = $("#rank-scope"),
+    sort = $("#rank-sort"), filter = $("#rank-mods");
   const set = entry.map;
   const preview = $("#preview");
   const [month] = entry.tag.split(" · ");
   const primary = $("#info-tab"),
     secondary = $("#more-tab");
+  let scores = [];
+  if (map) {
+    try {
+      scores = JSON.parse(localStorage.getItem("rui.results." + map[1]) || "[]")
+        .filter((s) => Number.isFinite(s?.score) && Number.isFinite(s.accuracy));
+    } catch {}
+  }
+  let checkedReplays = false;
+  async function recoverScores() {
+    checkedReplays = true;
+    const older = scores.filter(missingReplayStats);
+    if (!older.length) return;
+    for (const score of older) {
+      if (secondary.onclick !== showRanking) return;
+      Object.assign(score, await recoverReplayStats(map, score));
+    }
+    if (secondary.onclick === showRanking && ranking) display(true);
+  }
   // Projects only have Details; beatmap difficulties add a Ranking tab.
   secondary.textContent = "Ranking";
   secondary.hidden = !map;
@@ -77,7 +176,13 @@ export function renderDetails(entry, map, speed) {
     ]);
   }
   function display(more) {
+    render(more);
+    alignEdges(preview);
+  }
+  function render(more) {
     more = more && !!map;
+    tools.hidden = !more;
+    preview.classList.toggle("ranking", more);
     primary.setAttribute("aria-pressed", !more);
     secondary.setAttribute("aria-pressed", more);
     if (!map) {
@@ -95,42 +200,29 @@ export function renderDetails(entry, map, speed) {
         slab(`<b>Overview</b><p>${entry.summary}</p>`);
       return;
     }
-    const [name, id, count, , circles, sliders] = map;
-    let scores = [];
-    try {
-      scores = JSON.parse(localStorage.getItem("rui.results." + id) || "[]")
-        .filter((s) => Number.isFinite(s?.score) && Number.isFinite(s.accuracy));
-    } catch {}
+    const [name, , count, , circles, sliders] = map;
     if (more) {
-      if (!scores.length) {
-        // Empty leaderboard: a centered placeholder instead of a slab.
+      if (!checkedReplays) recoverScores();
+      const selected = filter.getAttribute("aria-pressed") === "true";
+      const rows = scores.map((score, index) => ({ score, index }))
+        .filter(({ score }) => scope.value === "local" || score.replay)
+        .filter(({ score }) => !selected || matchesMods(score.mods, mods))
+        .sort((a, b) => (b.score[sort.value] ?? -1) - (a.score[sort.value] ?? -1));
+      if (rows.length) {
+        preview.innerHTML = rows.map(({ score, index }, rank) =>
+          rankRow(score, index, rank, count),
+        ).join("");
+      } else {
         const empty = document.createElement("div");
         empty.className = "rank-empty";
-        empty.innerHTML =
-          "<strong>No scores yet</strong><p>Play this difficulty to set the first score!</p>";
+        empty.innerHTML = scores.length
+          ? "<strong>No matching scores</strong><p>Try another scope or turn off Selected Mods.</p>"
+          : "<strong>No scores yet</strong><p>Play this difficulty to set the first score!</p>";
         const icon = createElement(Trophy);
         icon.setAttribute("aria-hidden", "true");
         empty.prepend(icon);
         preview.replaceChildren(empty);
-        return;
       }
-      preview.innerHTML = slab(
-        "<b>Local ranking · " +
-          name +
-          "</b>" +
-          scores
-            .map(
-              (s, i) =>
-                // Each entry reopens its results screen; those saved
-                // with a replay can also be watched.
-                `<button class="rank-row" data-index="${i}" title="${
-                  s.replay ? "View results and replay" : "View results (no replay saved for this score)"
-                }"><span>#${i + 1} · ${Number(s.score).toLocaleString()} · ${Number(s.accuracy).toFixed(2)}%</span><em>${
-                  s.replay ? "Results · Replay" : "Results"
-                } ›</em></button>`,
-            )
-            .join(""),
-      );
       return;
     }
     preview.innerHTML =
@@ -172,13 +264,19 @@ export function renderDetails(entry, map, speed) {
       slab('<b>Object density</b><div class="density"></div>');
     density(preview.querySelector(".density"), map[10], set.duration);
   }
+  sort.onchange = scope.onchange = () => display(true);
+  filter.onclick = () => {
+    filter.setAttribute("aria-pressed", filter.getAttribute("aria-pressed") !== "true");
+    display(true);
+  };
   primary.onclick = () => {
     if (map) ranking = false;
     display(false);
   };
-  secondary.onclick = () => {
+  function showRanking() {
     ranking = true;
     display(true);
-  };
+  }
+  secondary.onclick = showRanking;
   display(ranking);
 }

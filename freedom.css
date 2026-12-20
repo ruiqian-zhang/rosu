@@ -214,7 +214,7 @@ dialog#freedom {
   letter-spacing: 0.055em;
 }
 
-#freedom h2 {
+#freedom :where(#pause-overlay, #game-panel) h2 {
   margin: 0.1em 0;
   font-size: clamp(27px, min(7vmin, 8vw), 58px);
   line-height: 1.07;
@@ -349,7 +349,7 @@ dialog#freedom {
 }
 
 @media (hover: hover) {
-  #freedom button:enabled:hover {
+  #freedom button:enabled:not(#back):hover {
     filter: brightness(1.25);
     translate: 0 -2px;
   }
