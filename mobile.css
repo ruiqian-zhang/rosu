@@ -65,7 +65,10 @@
     display: none;
   }
 
-  .selecting #library {
+  /* Not tied to body.selecting: that class goes the moment Back is pressed,
+     and the page would jump to the desktop grid while it slides away. The
+     library only shows while selecting or leaving anyway. */
+  #library:not([hidden]) {
     inset: 0;
     grid-template-columns: 47% 53%;
     grid-template-rows: minmax(0, 1fr);
@@ -292,13 +295,6 @@
   #library .map-name {
     font-size: 12px;
   }
-  #library.map-selected .summary-inner::after {
-    content: "Tap rosu! to play · the game turns sideways";
-    display: block;
-    margin-top: 4px;
-    color: #9fb2bd;
-    font: 600 11px Fredoka;
-  }
   #library .transport {
     display: none;
   }
@@ -368,9 +364,6 @@
     height: 4px;
     border-radius: 2px;
     background: #ffffff55;
-  }
-  #library.sheet-open .summary-inner::after {
-    display: none;
   }
   #library.sheet-open #sheet-toggle {
     top: 10px;
@@ -818,11 +811,11 @@
   }
   .actions #mods {
     left: calc(47% + 16px);
-    --pill-width: 84px;
+    --pill-width: 96px;
   }
   .actions #random {
-    left: calc(47% + 105px);
-    --pill-width: 98px;
+    left: calc(47% + 117px);
+    --pill-width: 96px;
   }
   .actions :is(#mods, #random) svg {
     width: 17px;
@@ -844,7 +837,7 @@
     color: var(--detail);
   }
   .filters {
-    padding-left: calc(16px + 84px + 5px + 98px + 5px);
+    padding-left: calc(16px + 96px + 5px + 96px + 5px);
   }
   .query,
   .query:focus-within {
@@ -1068,12 +1061,19 @@
   .actions {
     display: contents;
   }
+  /* Row 2: Mods, Random and the search, one height and corner, lined up
+     with the card and list edges (10px in). The search stops growing on
+     wider screens so the row stays a compact toolbar. */
   .filters .query {
     grid-column: 3;
     grid-row: 2;
     align-self: center;
+    justify-self: start;
+    width: calc(100% - 16px);
+    max-width: 260px;
     margin: 8px 10px 6px 6px;
     height: 40px;
+    border-radius: 10px;
   }
   .filters label {
     grid-row: 3;
@@ -1092,17 +1092,21 @@
     grid-column: 1 / -1;
     grid-row: 4 / 6;
   }
-  .actions #mods,
-  .actions #random,
-  .actions:has(#watch-chart:not([hidden])) :is(#mods, #random) {
+  /* "button" so this outranks the bottom-bar sizing above
+     (.actions button:not(#music-disc)), which made the pills 48px tall. */
+  .actions button:is(#mods, #random),
+  .actions:has(#watch-chart:not([hidden])) button:is(#mods, #random) {
     grid-row: 2;
     align-self: center;
-    width: auto;
+    width: 92px;
     max-width: none;
     height: 40px;
     margin: 8px 0 6px;
-    padding: 0 11px;
+    padding: 0 9px;
+    border-radius: 10px;
     flex-direction: row;
+    justify-content: center;
+    align-items: center;
     gap: 5px;
     font-size: 12px;
     background: #252b30e8;
@@ -1110,7 +1114,7 @@
   }
   .actions #mods {
     grid-column: 1;
-    margin-left: 20px !important;
+    margin-left: 10px !important;
   }
   .actions #random {
     grid-column: 2;
@@ -1267,16 +1271,27 @@
   }
 }
 
-/* Landscape: rows fade into a dark band as they pass under the floating
-   top bar and search row, so their text doesn't show through the pills. */
+/* Landscape: rows fade into a dark shade as they pass under the floating
+   top bar and search row, so their text doesn't show through the pills.
+   The shade eases out downwards and fades in from the list column's left
+   edge (never reaching over the details column), so it falls off evenly
+   with a soft corner instead of ending in straight, hard edges. */
 @media (orientation: landscape) and (max-height: 560px) {
   .collection::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
     z-index: 1;
-    height: 104px;
+    height: 132px;
     pointer-events: none;
-    background: linear-gradient(#0b0e12f2 62%, #0b0e1200);
+    background: linear-gradient(
+      #0b0e12f2,
+      #0b0e12e8 56%,
+      #0b0e12a6 72%,
+      #0b0e1247 86%,
+      #0b0e1200
+    );
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 64px);
+    mask-image: linear-gradient(90deg, transparent, #000 64px);
   }
 }

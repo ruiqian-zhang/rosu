@@ -366,8 +366,10 @@
     margin-block: 6px;
   }
 }
-@media (max-width: 760px) {
-  /* The summary itself has a straight edge at these widths. */
+@media (max-width: 760px) and (orientation: portrait) {
+  /* The summary itself has a straight edge on upright phones. Sideways
+     iPhones also fall under 760px (Safari keeps the page clear of the
+     notch), and they keep the slant. */
   #library .details {
     --slant: 0deg;
     --upright: 0deg;
@@ -405,5 +407,225 @@
   }
   #library .transport button {
     padding: 7px;
+  }
+
+  /* ---------- Details sheet ---------- */
+  /* The collapsed card never shows the preview, empty ranking included. */
+  #library:not(.sheet-open) #preview:has(> .rank-empty) {
+    display: none;
+  }
+  #library:not(.sheet-open) .details:has(#preview > .rank-empty) {
+    display: block;
+  }
+  /* One column on an 8px rhythm: header, stats, tabs, then the content,
+     which scrolls on its own beneath the fixed header and tabs. */
+  #library.sheet-open .details {
+    display: flex;
+    flex-direction: column;
+    max-height: min(88dvh, calc(100dvh - 64px));
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  #library.map-selected.sheet-open .details {
+    height: min(88dvh, calc(100dvh - 64px));
+  }
+  #library.sheet-open .summary {
+    flex: none;
+    margin: 0;
+    padding: 24px 16px 0;
+  }
+  #library.sheet-open #category {
+    margin: 0 0 8px;
+    font-size: 11px;
+  }
+  #library.sheet-open #title {
+    margin: 0 56px 0 0;
+    font-size: 22px;
+    line-height: 1.2;
+  }
+  #library.sheet-open #byline {
+    margin-top: 4px;
+    color: #c9d6dd;
+    font-size: 14px;
+  }
+  /* Equal 32px chips: icon and text centred with a 6px gap, the heart a
+     square. mobile.css reverts the spans to inline, so restore inline-flex. */
+  #library.sheet-open #meta-line {
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0 0;
+    font-size: 12px;
+    line-height: 1;
+  }
+  #library.sheet-open #meta-line > :is(span, #favorite) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  #library.sheet-open #meta-line > *::before {
+    border-radius: 8px;
+    background: #ffffff12;
+  }
+  #library.sheet-open #favorite {
+    width: 32px;
+    padding: 0;
+  }
+  #library.sheet-open #meta-line svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  #library.sheet-open #stats {
+    display: block;
+    margin: 12px 0 0;
+    font-size: 13px;
+  }
+  #library.sheet-open #metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px 12px;
+    margin: 16px 0 0;
+    padding: 12px;
+    border-radius: 12px;
+    background: #0e1316b3;
+  }
+  #library.sheet-open:not(.map-selected) #metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #library.sheet-open #metrics span {
+    min-width: 0;
+    padding-top: 8px;
+    font-size: 11px;
+    color: #9fb2bd;
+  }
+  #library.sheet-open #metrics b {
+    margin-top: 2px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  #library.sheet-open .details .transport {
+    flex: none;
+    flex-wrap: wrap;
+    gap: 12px;
+    min-height: 0;
+    margin: 16px 16px 0;
+    padding: 0;
+  }
+  #library.sheet-open .detail-tabs {
+    flex: 1 0 100%;
+    gap: 24px;
+    margin: 0;
+    box-shadow: inset 0 -1px #ffffff1f;
+  }
+  #library.sheet-open :is(#info-tab, #more-tab) {
+    min-height: 0;
+    margin: 0;
+    padding: 8px 0 10px;
+    font: 600 15px Fredoka;
+  }
+  /* Scope, sort and the mod filter share one row under the tabs. */
+  #library.sheet-open #rank-tools:not([hidden]) {
+    order: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    font-size: 12px;
+  }
+  #library.sheet-open #rank-tools label,
+  #library.sheet-open #rank-mods {
+    height: 36px;
+    min-width: 0;
+    gap: 6px;
+    padding: 0 0 0 10px;
+    color: #9fb2bd;
+  }
+  #library.sheet-open #rank-mods {
+    padding: 0 12px;
+    color: white;
+  }
+  #library.sheet-open #rank-tools label::before,
+  #library.sheet-open #rank-mods::before {
+    border-radius: 8px;
+  }
+  #library.sheet-open #rank-tools label::after {
+    display: none;
+  }
+  /* "Scope" and "Sort" stay as the selects' accessible names, but there's
+     no room to show them beside the values at this width. */
+  #library.sheet-open #rank-tools label {
+    padding-left: 6px;
+    font-size: 0;
+  }
+  #library.sheet-open #rank-tools select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    padding: 0 4px;
+    color: white;
+    font-size: 12px;
+  }
+  /* Nothing to scope or sort before the first score. */
+  #library.sheet-open .transport:has(~ #preview > .rank-empty.unplayed) #rank-tools {
+    display: none;
+  }
+  #library.sheet-open #preview {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: 13px;
+  }
+  #library.sheet-open #preview .slab:nth-child(n) {
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 16px;
+  }
+  #library.sheet-open #preview .slab::before {
+    inset: 0;
+    border-radius: 12px;
+    transform: none;
+  }
+  #library.sheet-open #preview b {
+    margin-bottom: 4px;
+  }
+  #library.sheet-open .specs {
+    gap: 16px 12px;
+  }
+  #library.sheet-open .density {
+    height: 72px;
+    margin-top: 8px;
+  }
+  #library.sheet-open #preview .rank-row {
+    --row-left: 0px;
+    width: 100%;
+    margin: 0 0 8px;
+  }
+  /* The empty leaderboard sits right under the tabs, not mid-sheet. */
+  #library.sheet-open #preview:has(> .rank-empty) {
+    flex: 1 1 auto;
+    align-items: flex-start;
+  }
+  #library.sheet-open #preview .rank-empty {
+    padding: 16px 16px 8px;
+  }
+  #library.sheet-open #preview .rank-empty svg {
+    width: 44px;
+    height: 44px;
+  }
+  #library.sheet-open #preview .rank-empty strong {
+    font-size: 18px;
   }
 }

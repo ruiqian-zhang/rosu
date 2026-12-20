@@ -110,11 +110,15 @@ function positionEdges() {
     const rect = target.getBoundingClientRect();
     return rect.top + rect.height / 2 - origin;
   });
+  let changed = false;
   rows.forEach((row, i) => {
     const y = centers[i].toFixed(2) + "px";
-    if (row.style.getPropertyValue("--edge-y") !== y)
+    if (row.style.getPropertyValue("--edge-y") !== y) {
       row.style.setProperty("--edge-y", y);
+      changed = true;
+    }
   });
+  return changed;
 }
 function alignEdges(preview) {
   edgeObserver.disconnect();
@@ -178,6 +182,10 @@ export function renderDetails(entry, map, mods) {
   function display(more) {
     render(more);
     alignEdges(preview);
+    // Place the new rows before they first paint: the observer's pass waits a
+    // frame, and rows without --edge-y paint too wide. Narrowing can rewrap
+    // text and move later rows, so repeat until it settles.
+    for (let i = 0; i < 3 && positionEdges(); i++);
   }
   function render(more) {
     more = more && !!map;
@@ -215,6 +223,8 @@ export function renderDetails(entry, map, mods) {
       } else {
         const empty = document.createElement("div");
         empty.className = "rank-empty";
+        // With no scores at all, phones drop the (useless) scope and sort row.
+        empty.classList.toggle("unplayed", !scores.length);
         empty.innerHTML = scores.length
           ? "<strong>No matching scores</strong><p>Try another scope or turn off Selected Mods.</p>"
           : "<strong>No scores yet</strong><p>Play this difficulty to set the first score!</p>";

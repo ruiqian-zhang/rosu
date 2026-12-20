@@ -301,6 +301,21 @@
   #preparation .actions > :is(#mods, #random) {
     display: none;
   }
+  /* While the rotate prompt shows, Back spans exactly the width of its card
+     (#game-panel.turn in freedom.css: same side padding and safe areas)
+     instead of running from the padding to the screen edge. The !important
+     flags outrank the selector's own bottom-bar sizing. */
+  #preparation .actions {
+    bottom: env(safe-area-inset-bottom);
+  }
+  #preparation .actions #back {
+    --pad: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+    position: absolute;
+    inset: 0;
+    flex: none !important;
+    width: min(440px, 100% - 2 * var(--pad)) !important;
+    margin: auto !important;
+  }
   #preparation .actions #watch-chart {
     position: absolute;
     left: 0;

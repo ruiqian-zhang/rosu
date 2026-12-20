@@ -340,11 +340,43 @@ function stop() {
   drawing = false;
   ink.length = 0;
 }
+// Upright phones wait here until the phone turns sideways: the map's art
+// behind, a phone turning onto its side, and what is about to play. The
+// selector's Back button stays at the bottom (preparation.js) to cancel.
+// Icons: lucide smartphone and rotate-ccw; bot, as on the Autoplay button.
+const turnIcon = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<g class="turn-phone"><rect x="15" y="6" width="18" height="36" rx="4"/><path d="M24 35.5h.01" stroke-width="3.4"/></g>
+<g class="turn-arrow" transform="translate(-2 -5)"><path d="M4.5 18a20 20 0 0 1 13-13.2"/><path d="M4 9.5v8.6h8.6"/></g></svg>`;
+const botIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>`;
+function showTurn() {
+  game.style.setProperty("--map-dim", 0.45);
+  game.style.setProperty("--map-blur", "5px");
+  hud.hidden = true;
+  panel.hidden = false;
+  panel.className = "turn";
+  const [label] = map.difficulties[choice];
+  const chips = [speed !== 1 && speed + "×", hidden && "Hidden"]
+    .filter(Boolean)
+    .map((mod) => '<span class="turn-chip mod">' + mod + "</span>")
+    .join("");
+  panel.innerHTML = `<div class="turn-hint" role="status">
+<span class="turn-icon" aria-hidden="true">${turnIcon}</span>
+<h2>Turn your phone sideways${auto ? " to watch" : ""}</h2>
+<p>${auto ? "Autoplay" : "The map"} starts once your phone is in landscape.</p></div>
+<div class="turn-map">
+<div class="turn-cover" aria-hidden="true"></div>
+${auto ? '<span class="turn-auto">' + botIcon + "Autoplay</span>" : ""}
+<div class="turn-text"><b>${map.title}</b><span class="turn-artist">${map.artist}</span>
+<span class="turn-diff">${label}<em>★ ${(rating ?? map.stars[choice]).toFixed(2)}</em><span class="turn-chip">${Math.round(map.bpm)} BPM</span>${chips}</span>
+<small>Mapped by ${map.creator}</small></div></div>`;
+  panel.scrollTop = 0;
+}
 function showPanel(title, info, body, actions) {
   game.style.setProperty("--map-dim", 0.28);
   game.style.setProperty("--map-blur", "0px");
   hud.hidden = true;
   panel.hidden = false;
+  panel.className = "";
   panel.innerHTML =
     '<p class="game-kicker">' +
     map.artist +
@@ -474,7 +506,15 @@ export function togglePreview() {
   else if (!preview.paused) fadePreview(0, 0);
   else playPreview(0);
 }
+// The selector's preview of a selected beatmap loops while the visitor
+// decides; elsewhere a finished song tells the menu to play the next one.
 preview.loop = true;
+export function loopPreview(on) {
+  preview.loop = on;
+}
+preview.addEventListener("ended", () =>
+  game.dispatchEvent(new Event("previewended")),
+);
 // Pulse the menu circles on the beat of the playing set, in phase with it.
 const beatNames = new Set(["disc-beat", "hover-pulse", "disc-flash"]);
 let beatSynced = 0;
@@ -803,9 +843,12 @@ async function start(watch, playback = false, fromSelector = false) {
     audio.play().catch(() => {});
     audio.pause();
     // The selector's Back button is already available during loading.
-    transitionTimer = setTimeout(() => {
-      showPanel(map.title, "Loading " + metadata(), "", "");
-    }, 300);
+    // Upright, ask for landscape straight away; the chart loads meanwhile.
+    if (upright.matches) showTurn();
+    else
+      transitionTimer = setTimeout(() => {
+        showPanel(map.title, "Loading " + metadata(), "", "");
+      }, 300);
     const data = await chartData();
     if (!game.open || id !== serial) return;
     clearTimeout(transitionTimer);
@@ -823,7 +866,7 @@ async function start(watch, playback = false, fromSelector = false) {
     pointer.x = 256;
     pointer.y = 192;
     if (upright.matches) {
-      showPanel(map.title, "Turn your phone sideways to play", "", "");
+      if (!panel.classList.contains("turn") || panel.hidden) showTurn();
       await sideways();
       if (!game.open || id !== serial) return;
       resize();

@@ -1159,9 +1159,14 @@ aside[data-key="player"] #dismiss {
   width: clamp(18px, 4.6cqw, 26px);
   height: clamp(18px, 4.6cqw, 26px);
 }
-#np-shuffle,
+#np-shuffle {
+  opacity: 0.45;
+  transition: opacity 0.15s, color 0.15s;
+}
+#np-shuffle[aria-pressed="true"],
 #np-list[aria-expanded="true"] {
   color: #ffcc22;
+  opacity: 1;
 }
 .np-controls #np-toggle {
   width: clamp(36px, 9cqw, 52px);
@@ -1370,9 +1375,6 @@ header #audio-controls {
 .tile span {
   pointer-events: none;
 }
-header {
-  background: #191919;
-}
 header svg {
   height: calc(var(--bar) * 0.46);
   width: auto;
@@ -1562,7 +1564,9 @@ aside[data-key="settings"] .quick {
   overflow: hidden;
   border-radius: 0 0 var(--corner) 0;
 }
-@media (min-width: 761px) {
+/* Landscape too, at any width: sideways, iPhone Safari keeps clear of the
+   notch, so the page can be under 761px wide (about 750 on an iPhone 17). */
+@media (min-width: 761px), (orientation: landscape) {
   .summary {
     margin-left: -80px;
     transform: skewX(var(--slant));
@@ -2376,5 +2380,56 @@ body.motion-off :is(.racing .row-art, .row-art:not(.loaded))::after {
   }
   .filters select {
     padding-block: 4px;
+  }
+}
+
+/* Desktop (anything that is not a phone layout): the top bar has no strip of
+   its own. The page's current background (menu art, the selector's cover
+   backdrop, ...) shows through, and the controls sit on translucent skewed
+   pills like the phone top bar's, with a faint shade along the top edge to
+   part them from bright art. Phones keep their own top bar in mobile.css. */
+@media (orientation: landscape) and (min-height: 561px),
+  (orientation: portrait) and (min-width: 761px) {
+  header {
+    gap: 4px;
+    padding: 5px 8px;
+    background: linear-gradient(#07080c70, #07080c00);
+    box-shadow: none;
+  }
+  header > button,
+  header > .shortcuts,
+  header > #audio-controls,
+  header > time {
+    position: relative;
+    isolation: isolate;
+    height: 100%;
+  }
+  header > button::after,
+  header > .shortcuts::after,
+  header > #audio-controls::after,
+  header > time::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: 8px;
+    background: #1f2429d9;
+    transform: skewX(var(--slant));
+    box-shadow: 0 2px 6px #0006;
+  }
+  header > time {
+    margin: 0 4px;
+    line-height: calc(var(--bar) - 10px);
+  }
+  header button::before {
+    inset: 0;
+    transform: skewX(var(--slant));
+  }
+  /* The selector backdrop and the panel shade reach up behind the bar. */
+  .selector-background {
+    inset: calc(-1 * var(--bar)) 0 0;
+  }
+  #shade {
+    inset: 0;
   }
 }

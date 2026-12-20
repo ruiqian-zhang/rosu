@@ -20,6 +20,7 @@ import {
   musicLabel,
   togglePreview,
   previewSpectrum,
+  loopPreview,
 } from "./freedom.js";
 import "./motion.css";
 import { initAmbience } from "./ambience.js";
@@ -754,9 +755,8 @@ function updateProject(animate = false) {
   if (!empty) renderDetails(projects[project], playable ? set.difficulties[selectedMap] : null, mods);
   $("#mods").hidden = false;
   setAutoplayVisible(playable);
-  // Upright phones keep a music toggle in the details sheet.
-  $("#preview-toggle").hidden = !playable || !upright.matches;
   $("#library").classList.toggle("map-selected", playable);
+  syncLoop();
   $("#mods").title = playable
     ? "Beatmap mods and autoplay"
     : "Toggle favorites only";
@@ -812,16 +812,9 @@ function updateProject(animate = false) {
   $("#favorite").title = favorites.has(projects[project].key)
     ? "Remove from favorites"
     : "Favorite this " + (playable ? "beatmap" : "project");
-  syncPreviewControl();
   listProjects(matches, animate === true);
 }
-function syncPreviewControl() {
-  if (!upright.matches || !$("#library").classList.contains("map-selected"))
-    return;
-  $("#preview-toggle").textContent = musicLabel();
-}
 $("#freedom").addEventListener("previewchange", () => {
-  syncPreviewControl();
   if (playerOpen()) nowPlaying();
 });
 // The Music button opens a now-playing card: cover, title, transport controls
@@ -838,14 +831,14 @@ function nowPlaying(content = $("#panel")) {
   content.innerHTML = `<div class="np-card" style="--cover:url('${set.cover}')">
  <div class="np-title"><b>${set.title}</b><span>${set.artist}</span></div>
  <div class="np-controls">
- <button id="np-shuffle" title="Random beatmap"><i data-lucide="shuffle"></i></button>
+ <button id="np-shuffle" title="Shuffle: ${shuffle ? "on" : "off"}" aria-pressed="${shuffle}"><i data-lucide="shuffle"></i></button>
  <span><button id="np-previous" title="Previous beatmap"><i data-lucide="skip-back"></i></button>
  <button id="np-toggle" title="${paused ? "Play" : "Pause"}"><i data-lucide="${paused ? "play" : "pause"}"></i></button>
  <button id="np-next" title="Next beatmap"><i data-lucide="skip-forward"></i></button></span>
  <button id="np-list" title="Beatmap list" aria-expanded="${listOpen}"><i data-lucide="menu"></i></button>
  </div>
  <div class="np-progress" role="slider" aria-label="Song position" tabindex="0"><i></i></div></div>
- <div class="np-songs" ${listOpen ? "" : "hidden"}>${beatmaps.map((s, i) => `<button data-play-set="${i}" aria-current="${s === set}">${s.title}<span>${s.artist}</span></button>`).join("")}</div>`;
+ <div class="np-songs" ${listOpen ? "" : "hidden"}>${playlist.map((s) => `<button data-play-set="${beatmaps.indexOf(s)}" aria-current="${s === set}">${s.title}<span>${s.artist}</span></button>`).join("")}</div>`;
   drawIcons();
   showProgress();
   clearInterval(progressTimer);
@@ -887,10 +880,58 @@ function playSet(set) {
   previewMap(true);
   if (playerOpen()) nowPlaying();
 }
-function stepSet(step) {
-  const i = beatmaps.indexOf(currentBeatmap()) + step;
-  playSet(beatmaps[(i + beatmaps.length) % beatmaps.length]);
+// The playlist runs A to Z by title (ignoring case and leading punctuation).
+// beatmaps keeps its own order: freedom.js relies on the first two entries.
+const sortTitle = (set) => set.title.replace(/^[^\p{L}\p{N}]+/u, "");
+const playlist = [...beatmaps].sort((a, b) =>
+  sortTitle(a).localeCompare(sortTitle(b), undefined, { sensitivity: "base" }),
+);
+// Shuffle plays the songs in rounds: each song once, in random order, before
+// any repeats; a new round never starts with the song playing. Off, songs
+// play in playlist order. Previous retraces the songs shuffle played, then
+// falls back to playlist order.
+let shuffle = localStorage.getItem("musicShuffle") === "true";
+const played = [];
+const heard = new Set(); // this round, including the song playing
+function nextSet() {
+  const current = currentBeatmap();
+  if (shuffle && playlist.length > 1) {
+    heard.add(current);
+    let fresh = playlist.filter((s) => !heard.has(s));
+    if (!fresh.length) {
+      heard.clear();
+      heard.add(current);
+      fresh = playlist.filter((s) => s !== current);
+    }
+    return fresh[Math.floor(Math.random() * fresh.length)];
+  }
+  return playlist[(playlist.indexOf(current) + 1) % playlist.length];
 }
+function stepSet(step, play = playSet) {
+  const current = currentBeatmap();
+  if (step > 0) {
+    played.push(current);
+    if (played.length > 50) played.shift();
+    return play(nextSet());
+  }
+  const back = shuffle && played.pop();
+  const i = playlist.indexOf(current) - 1;
+  play(back || playlist[(i + playlist.length) % playlist.length]);
+}
+// Loop the selector's preview of the selected beatmap; elsewhere a finished
+// song moves on to the next one.
+function syncLoop() {
+  loopPreview(screen === "projects" && $("#library").classList.contains("map-selected"));
+}
+$("#freedom").addEventListener("previewended", () =>
+  // In the selector a project row is selected (a beatmap loops), so switch
+  // the song without selecting the beatmap's row.
+  stepSet(1, (set) => {
+    setBeatmap(set);
+    previewMap(true);
+    if (playerOpen()) nowPlaying();
+  }),
+);
 aside.addEventListener("click", (event) => {
   const progress = event.target.closest(".np-progress");
   if (progress) {
@@ -903,8 +944,14 @@ aside.addEventListener("click", (event) => {
   if (button.id === "np-toggle") togglePreview();
   if (button.id === "np-previous") stepSet(-1);
   if (button.id === "np-next") stepSet(1);
-  if (button.id === "np-shuffle")
-    stepSet(1 + Math.floor(Math.random() * (beatmaps.length - 1)));
+  if (button.id === "np-shuffle") {
+    shuffle = !shuffle;
+    played.length = 0;
+    heard.clear();
+    localStorage.setItem("musicShuffle", shuffle);
+    button.setAttribute("aria-pressed", shuffle);
+    button.title = "Shuffle: " + (shuffle ? "on" : "off");
+  }
   if (button.id === "np-list") toggleList();
 });
 upright.addEventListener("change", () => {
@@ -1243,7 +1290,6 @@ $("#mods").onclick = () => {
   }
   updateProject();
 };
-$("#preview-toggle").onclick = togglePreview;
 // A ranking entry with a saved replay opens its results screen.
 $("#preview").addEventListener("click", async (e) => {
   const row = e.target.closest(".rank-row");
@@ -1406,10 +1452,25 @@ function slideBack(library) {
   const down = phoneLayout.matches
     ? [...library.querySelectorAll("#back, #watch-chart, #music-disc")]
     : [$(".actions"), $("#music-disc")];
+  // The panels slide off to the right. On phones Mods and Random sit beside
+  // the search, so they go with the list, as they came in with it.
+  const across = [...library.querySelectorAll(".details, .collection")];
+  if (phoneLayout.matches) across.push(...library.querySelectorAll("#mods, #random"));
+  // A display: contents box (upright phones dissolve the list column into
+  // the grid) has nothing to move, so move what it holds instead.
+  const boxes = el =>
+    getComputedStyle(el).display === "contents" ? [...el.children].flatMap(boxes) : [el];
+  // Slide from wherever the box already sits, not from zero.
+  const slideRight = el => {
+    const [x = "0px", y = "0px"] = getComputedStyle(el).translate.replace("none", "0px").split(" ");
+    return el.animate(
+      { translate: [x + " " + y, "calc(" + x + " + 100vw) " + y], opacity: [1, 0] },
+      timing,
+    );
+  };
   returnAnimations = [
     outgoing,
-    ...[...library.querySelectorAll(".details, .collection")].map(el =>
-      el.animate({ translate: ["0 0", "100vw 0"], opacity: [1, 0] }, timing)),
+    ...across.flatMap(boxes).map(slideRight),
     ...down.filter(el => !el.hidden).map(el =>
       el.animate({ translate: [getComputedStyle(el).translate, "0 175%"] }, timing)),
     $(".menu-row").animate(
@@ -1456,6 +1517,7 @@ function screenTo(next) {
   returnAnimations = [];
   const returning = screen === "projects" && next === "menu" && animate;
   screen = next;
+  syncLoop();
   if (next !== "projects") playMenuMusic(startMusic);
   hidePanel();
   const intro = next === "intro",
