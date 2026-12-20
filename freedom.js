@@ -5,6 +5,10 @@ import freedomSong from "./autoplay/freedom.mp3";
 import freedomCover from "./autoplay/freedom.jpg";
 import circlesSong from "./autoplay/circles/circles.mp3";
 import circlesCover from "./autoplay/circles/circles.jpg";
+import bigblackSong from "./autoplay/bigblack/bigblack.mp3";
+import bigblackCover from "./autoplay/bigblack/bigblack.jpg";
+import snowSong from "./autoplay/snowhalation/snowhalation.mp3";
+import snowCover from "./autoplay/snowhalation/snowhalation.jpg";
 export const bundledCharts = import.meta.glob("./autoplay/**/*.txt", {query:"?raw",import:"default"});
 let activeMods;
 import { unzipSync, strFromU8 } from "fflate";
@@ -100,6 +104,67 @@ export const beatmaps = [
       ["Normal", "circles-normal", 303, 5.5, 112, 191, 3.8, 3.4, "#4fe0c0", 3.2, "./autoplay/circles/normal.txt"],
       ["Hard", "circles-hard", 395, 7.6, 152, 243, 5.6, 4.2, "#b5e655", 3.8, "./autoplay/circles/hard.txt"],
       ["Insane", "circles-insane", 496, 9, 252, 244, 7.6, 4.8, "#ff8a5c", 4, "./autoplay/circles/insane.txt"],
+    ],
+  },
+  {
+    key: "The Big Black",
+    title: "The Big Black",
+    artist: "The Quick Brown Fox",
+    creator: "Mismagius",
+    set: 867737,
+    released: "June 2021",
+    bpm: 180.15,
+    offset: 6979,
+    duration: 144,
+    song: bigblackSong,
+    cover: bigblackCover,
+    preview: 4.647,
+    stars: [2.05, 2.53, 3.35, 3.62, 4.9, 5.98, 7.02, 7.15, 7.55],
+    difficulties: [
+      ["Easy", "bigblack-easy", 148, 4, 53, 95, 3, 3, "#53ffc8", 3.5, "./autoplay/bigblack/easy.txt"],
+      ["Normal", "bigblack-normal", 217, 6, 68, 148, 5, 3.5, "#81fe4f", 4, "./autoplay/bigblack/normal.txt"],
+      ["Advanced", "bigblack-advanced", 336, 7, 123, 212, 6, 4, "#f7ea5d", 4, "./autoplay/bigblack/advanced.txt"],
+      ["Hard", "bigblack-hard", 350, 8.5, 115, 234, 7.5, 4.5, "#f9c860", 4, "./autoplay/bigblack/hard.txt"],
+      ["Insane", "bigblack-insane", 638, 9, 367, 270, 8.5, 5, "#ff4e6f", 4, "./autoplay/bigblack/insane.txt"],
+      ["Extra", "bigblack-extra", 747, 9.4, 390, 356, 9, 5, "#b34bc0", 4, "./autoplay/bigblack/extra.txt"],
+      ["Remastered Extreme", "bigblack-remastered-extreme", 768, 10, 377, 389, 9, 5, "#4c4ac4", 4, "./autoplay/bigblack/remastered-extreme.txt"],
+      ["Extreme", "bigblack-extreme", 909, 9.7, 415, 493, 9.2, 4.5, "#4240ba", 4, "./autoplay/bigblack/extreme.txt"],
+      ["Riddle me this, riddle me that...", "bigblack-riddle", 875, 10, 334, 540, 10, 4.5, "#24219a", 4, "./autoplay/bigblack/riddle.txt"],
+    ],
+  },
+  {
+    key: "Snow Halation",
+    title: "Snow Halation (feat. BeasttrollMC)",
+    artist: "Will Stetson",
+    creator: "Sotarks",
+    set: 881764,
+    released: "December 2018",
+    bpm: 173,
+    // A 3/4 bar starts at 31 ms; the 4/4 grid used for the rest of the song starts at 738.
+    offset: 738,
+    duration: 121,
+    song: snowSong,
+    cover: snowCover,
+    // PreviewTime is 50594 ms on all sixteen difficulties.
+    preview: 50.594,
+    stars: [2.2, 2.46, 3.44, 4.27, 4.37, 4.54, 4.62, 4.74, 4.91, 5.09, 5.12, 5.36, 5.42, 5.53, 5.54, 5.64],
+    difficulties: [
+      ["Senna's Easy", "snow-senna-easy", 148, 4, 44, 101, 3, 3, "#61ff9f", 3.5, "./autoplay/snowhalation/senna-easy.txt"],
+      ["Yuri-'s Normal", "snow-yuri-normal", 217, 5, 98, 118, 5, 4, "#78ff5a", 3, "./autoplay/snowhalation/yuri-normal.txt"],
+      ["Shunao's Hard", "snow-shunao-hard", 307, 8, 98, 207, 6, 5, "#f7df5e", 3.7, "./autoplay/snowhalation/shunao-hard.txt"],
+      ["Yuri-'s Insane", "snow-yuri-insane", 337, 8, 200, 136, 8, 5, "#ff7b69", 3.7, "./autoplay/snowhalation/yuri-insane.txt"],
+      ["Lasse's Insane", "snow-lasse-insane", 308, 9, 149, 159, 8, 5.8, "#ff746a", 4, "./autoplay/snowhalation/lasse-insane.txt"],
+      ["NiNo's Insane", "snow-nino-insane", 366, 8.5, 210, 154, 8.1, 5, "#ff686b", 4, "./autoplay/snowhalation/nino-insane.txt"],
+      ["Namki's Insane", "snow-namki-insane", 387, 8.8, 226, 158, 8.2, 6, "#ff626c", 4, "./autoplay/snowhalation/namki-insane.txt"],
+      ["Akitoshi's Insane", "snow-akitoshi-insane", 330, 9, 172, 157, 8.3, 6, "#ff596d", 3.8, "./autoplay/snowhalation/akitoshi-insane.txt"],
+      ["Doormat's Insane", "snow-doormat-insane", 390, 9, 252, 136, 8.4, 5, "#fe4e70", 4, "./autoplay/snowhalation/doormat-insane.txt"],
+      ["toybot's Expert", "snow-toybot-expert", 387, 9.1, 219, 168, 8.5, 6, "#f34c7e", 4.5, "./autoplay/snowhalation/toybot-expert.txt"],
+      ["Reform's Extra", "snow-reform-extra", 340, 9, 163, 176, 9, 5, "#f14c81", 3.5, "./autoplay/snowhalation/reform-extra.txt"],
+      ["Nevo's Extra", "snow-nevo-extra", 334, 9.2, 167, 165, 9.3, 5, "#e24994", 4, "./autoplay/snowhalation/nevo-extra.txt"],
+      ["Onlybiscuit's Extra", "snow-onlybiscuit-extra", 380, 9, 236, 144, 9.2, 5, "#de4999", 4, "./autoplay/snowhalation/onlybiscuit-extra.txt"],
+      ["A r M i N's Extra", "snow-armin-extra", 365, 9.2, 208, 155, 9.4, 5.2, "#d748a2", 3.8, "./autoplay/snowhalation/armin-extra.txt"],
+      ["Kalibe's Expert", "snow-kalibe-expert", 427, 9.2, 280, 147, 8.7, 6, "#d648a3", 4.2, "./autoplay/snowhalation/kalibe-expert.txt"],
+      ["Gift", "snow-gift", 407, 9.2, 273, 134, 9.4, 5, "#d047ab", 4, "./autoplay/snowhalation/gift.txt"],
     ],
   },
 ];
