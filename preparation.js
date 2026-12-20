@@ -48,6 +48,7 @@ export function createPreparation(game) {
   const find = (selector) => screen.querySelector(selector);
   const controls = find(".prep-settings");
   const bar = document.querySelector("#library .actions");
+  const back = bar.querySelector("#back");
   const library = bar.parentElement;
   const backdrop = library.querySelector(".selector-background");
   const next = bar.nextSibling;
@@ -97,7 +98,75 @@ export function createPreparation(game) {
       (100 * (input.value - input.min)) / (input.max - input.min) + "%",
     );
   }
+  // Pointer lock redirects native mouse events to the field. Hit-test the
+  // virtual cursor in viewport space, leaving touch and unlocked input native.
+  let interact, pressed, grabOffset;
+  function controlAt(x, y) {
+    if (screen.hidden || screen.classList.contains("leaving")) return null;
+    const target = document.elementFromPoint(x, y);
+    if (back.contains(target)) return back;
+    if (!controls.contains(target)) return null;
+    if (target.matches('input[type="range"]')) return target;
+    return target.closest("label")?.querySelector('input[type="checkbox"]') ?? null;
+  }
+  function lockedDown(x, y) {
+    pressed = controlAt(x, y);
+    if (!pressed) return false;
+    interact?.(true);
+    if (pressed.type === "range") {
+      // Match the 2.6em thumb in preparation.css, preserving where it was grabbed.
+      const half = 1.3 * parseFloat(getComputedStyle(pressed).fontSize);
+      const { left, width } = pressed.getBoundingClientRect();
+      const span = width - 2 * half;
+      const fraction = (pressed.valueAsNumber - pressed.min) / (pressed.max - pressed.min);
+      const offset = x - (left + half + fraction * span);
+      grabOffset = { half, offset: Math.abs(offset) <= half ? offset : 0 };
+      lockedMove(x, y);
+    }
+    return true;
+  }
+  function lockedMove(x) {
+    if (pressed?.type !== "range") return false;
+    const { left, width } = pressed.getBoundingClientRect();
+    const { half, offset } = grabOffset;
+    const fraction = (x - left - half - offset) / Math.max(1, width - 2 * half);
+    const before = pressed.value;
+    // Native range inputs clamp and step the assigned value.
+    pressed.valueAsNumber = Number(pressed.min) + fraction * (pressed.max - pressed.min);
+    if (pressed.value !== before)
+      pressed.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
+  function release() {
+    if (!pressed) return;
+    pressed = grabOffset = null;
+    interact?.(false);
+  }
+  function lockedUp(x, y) {
+    if (!pressed) return false;
+    const button = pressed;
+    const drag = lockedMove(x);
+    release();
+    if (!drag && button === controlAt(x, y)) button.click();
+    return true;
+  }
+  function lockedWheel(x, y, event) {
+    if (screen.hidden || event.ctrlKey || event.metaKey) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (controls.contains(document.elementFromPoint(x, y))) {
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? controls.clientHeight : 1;
+      controls.scrollTop += event.deltaY * unit;
+      interact?.();
+    }
+    return true;
+  }
+  document.addEventListener("pointerlockchange", () => {
+    if (!document.pointerLockElement) release();
+  });
+  window.addEventListener("blur", release);
   function show({ map, choice, rating, settings, onInteract }) {
+    interact = onInteract;
     find("h2").textContent = map.title;
     find(".prep-artist").textContent = map.artist;
     find(".prep-difficulty").textContent = map.difficulties[choice][0];
@@ -136,6 +205,8 @@ export function createPreparation(game) {
     controls.scrollTop = 0;
   }
   function hide() {
+    interact = null;
+    release();
     if (backdrop.parentElement === game) library.prepend(backdrop);
     if (bar.parentElement === screen) {
       library.insertBefore(bar, next);
@@ -167,5 +238,8 @@ export function createPreparation(game) {
     if (!restored && !game.open) returnToSelector();
     restored = false;
   });
-  return { mountBar, show, leave: () => screen.classList.add("leaving"), hide, skip };
+  return {
+    mountBar, show, leave: () => screen.classList.add("leaving"), hide, skip,
+    lockedDown, lockedMove, lockedUp, lockedWheel,
+  };
 }

@@ -3,16 +3,17 @@ import { skinImage } from "./skin.js";
 // Original texture sizes are in 768-high skin coordinates. Both renderers
 // share the same centered hotspot, with no click expansion or rotation.
 const unit = 470 / 768;
+export const cursorWidth = 128 * unit;
 export const trailWidth = 40 * unit;
 export function drawCursor(ctx, point, size) {
-  const width = 128 * unit * size;
+  const width = cursorWidth * size;
   ctx.drawImage(skinImage("cursor@2x.png"), point.x - width/2, point.y - width/2, width, width);
 }
 
 export function desktopCursor(scale) {
   // Native cursor images are limited to 128px in Chromium. Crop the outer
   // transparent margin first, then cap only the largest desktop sizes.
-  const width = Math.min(127, Math.ceil(128 * unit * scale) | 1);
+  const width = Math.min(127, Math.ceil(cursorWidth * scale) | 1);
   const center = (width - 1) / 2;
   const image = document.createElement("canvas");
   image.width = image.height = width;

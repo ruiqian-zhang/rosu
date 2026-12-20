@@ -1,3 +1,10 @@
+#prep-cursor {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform: translate(-50%, -50%);
+  z-index: 2147483647;
+  pointer-events: none;
+}
 #preparation {
   position: absolute;
   inset: 0;
@@ -9,6 +16,10 @@
 }
 /* Keep the selector artwork until the player's dim and blur take over. */
 #freedom > .selector-background {
+  /* Extend the reused cover past the dialog so blur never samples a visible edge. */
+  --prep-blur: clamp(6px, 1.4vmin, 18px);
+  inset: calc(-3 * var(--prep-blur));
+  filter: blur(var(--prep-blur));
   z-index: 0;
 }
 #freedom:has(> .selector-background):not(:has(#preparation.leaving))::before {

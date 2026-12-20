@@ -1,4 +1,6 @@
 import { trailWidth } from "./skin-cursor.js";
+export const mousePosition = { x: innerWidth / 2, y: innerHeight / 2 };
+export let trailAt;
 // Reuse a small pool of dots and let the
 // browser finish each fade without an animation loop while the mouse rests.
 export function initCursorTrail(settings) {
@@ -19,24 +21,24 @@ export function initCursorTrail(settings) {
   });
   const field = document.querySelector("#field");
   let index = 0, last = -Infinity;
-  document.addEventListener("pointermove", (event) => {
-    if (
-      !settings.motion ||
-      !desktop.matches ||
-      event.pointerType !== "mouse" ||
-      (event.target === field && field.style.cursor === "none") ||
-      event.timeStamp - last < 5
-    ) return;
-    last = event.timeStamp;
-    // Modal dialogs occupy the browser's top layer, above the entire page.
-    const host = event.target.closest("dialog[open]") || document.body;
+  trailAt = (host, x, y, stamp) => {
+    if (!settings.motion || !desktop.matches || stamp - last < 5) return;
+    last = stamp;
     if (layer.parentNode !== host) host.append(layer);
     const scale = Math.min(innerWidth / 600, innerHeight / 470) * settings.cursorSize * trailWidth / 10;
-    const position = `translate(${event.clientX}px, ${event.clientY}px)`;
+    const position = `translate(${x}px, ${y}px)`;
     dots[index].animate([
       { transform: `${position} scale(${scale})`, opacity: 0.9 },
       { transform: `${position} scale(0)`, opacity: 0 },
     ], 100);
     index = (index + 1) % dots.length;
+  };
+  document.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || document.pointerLockElement ||
+        (event.target === field && field.style.cursor === "none")) return;
+    mousePosition.x = event.clientX;
+    mousePosition.y = event.clientY;
+    const host = event.target.closest("dialog[open]") || document.body;
+    trailAt(host, event.clientX, event.clientY, event.timeStamp);
   }, { capture: true, passive: true });
 }

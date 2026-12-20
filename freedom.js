@@ -3,7 +3,8 @@ import { level } from "./mixer.js";
 import { unlockSounds } from "./sounds.js";
 import { gameAudio } from "./gameplay-audio.js";
 import { skinImage, loadSkin } from "./skin.js";
-import { desktopCursor } from "./skin-cursor.js";
+import { cursorWidth, desktopCursor } from "./skin-cursor.js";
+import { mousePosition, trailAt } from "./cursor-trail.js";
 import { updateSkinLabel } from "./skin-hud.js";
 import freedomSong from "./autoplay/freedom.mp3";
 import freedomCover from "./autoplay/freedom.jpg";
@@ -330,6 +331,7 @@ function songTime() {
   return (clock.time = Math.max(clock.time, Math.min(time, media + clock.step)));
 }
 function stop() {
+  prepCursor.hidden = true;
   gameAudio.stop();
   sectionResult.hidden = true;
   cursorTrail.length = 0;
@@ -785,6 +787,7 @@ function resize() {
   ox = (w - 512 * scale) / 2;
   oy = (h - 384 * scale) / 2;
   ratio = canvas.width / w;
+  if (locked && inPreparation()) positionPrepCursor();
   if (state === "resuming") positionResumeTarget();
 }
 window.addEventListener("resize", () => {
@@ -834,8 +837,11 @@ async function start(watch, playback = false, fromSelector = false) {
   panel.hidden = hud.hidden = true;
   preparation.mountBar(fromSelector);
   canvas.style.cursor = "";
-  ctx.resetTransform();
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  pointer.x = 256;
+  pointer.y = 192;
+  resize();
+  // Request capture during the launch gesture, before loading the chart.
+  captureMouse();
   const soundReady = gameAudio.init(unlockSounds(), overlay);
   try {
     // Manual and autoplay runs share the selected chart and audio.
@@ -865,13 +871,10 @@ async function start(watch, playback = false, fromSelector = false) {
     const intro = chart.objects[0].time - Math.max(chart.approach + 150, 1200 * speed);
     leadIn = Math.max(0, -intro / speed);
     skipTo = intro >= 750 * speed ? intro : 0;
-    resize();
     resetClock();
     audio.currentTime = 0;
     audio.playbackRate = speed;
     audio.preservesPitch = !activeMods.pitch;
-    pointer.x = 256;
-    pointer.y = 192;
     if (upright.matches) {
       if (!panel.classList.contains("turn") || panel.hidden) showTurn();
       await sideways();
@@ -930,15 +933,9 @@ function resume() {
   panel.hidden = true;
   hud.hidden = false;
   canvas.style.cursor = auto || replay ? "" : "none";
+  prepCursor.hidden = true;
   game.focus({ preventScroll: true });
-  if (
-    settings.sensitivity !== 1 &&
-    !auto &&
-    !replay &&
-    canvas.requestPointerLock
-  ) {
-    canvas.requestPointerLock()?.catch(() => {});
-  }
+  captureMouse();
   if (leadIn) leadInEnd = performance.now() + leadIn;
   else playSong();
   render();
@@ -1136,11 +1133,41 @@ function paint(time) {
   ctx.restore();
 }
 let locked = false;
+const prepCursor = cursorImage.cloneNode();
+prepCursor.id = "prep-cursor";
+prepCursor.alt = "";
+prepCursor.hidden = true;
+game.append(prepCursor);
+const inPreparation = () => state === "loading" || state === "preparing" || state === "starting";
+function captureMouse() {
+  if (auto || replay || !desktopPointer.matches || !canvas.requestPointerLock ||
+      document.pointerLockElement || !game.open) return;
+  // Browsers may deny capture. Native controls and absolute aim still work.
+  canvas.requestPointerLock()?.catch(() => {});
+}
+function positionPrepCursor() {
+  const x = Math.max(0, Math.min(innerWidth - 1, ox + pointer.x * scale));
+  const y = Math.max(0, Math.min(innerHeight - 1, oy + pointer.y * scale));
+  pointer.x = (x - ox) / scale;
+  pointer.y = (y - oy) / scale;
+  prepCursor.style.width = cursorWidth * scale * cursorScale + "px";
+  prepCursor.style.translate = x + "px " + y + "px";
+}
 document.addEventListener("pointerlockchange", () => {
   const hadLock = locked;
   locked = document.pointerLockElement === canvas;
-  if (locked && state !== "playing") document.exitPointerLock();
-  if (hadLock && !locked) pause();
+  if (locked && game.open && inPreparation() && !auto && !replay) {
+    pointer.x = (mousePosition.x - ox) / scale;
+    pointer.y = (mousePosition.y - oy) / scale;
+    positionPrepCursor();
+    prepCursor.hidden = false;
+  } else if (locked && (state !== "playing" || !game.open || auto || replay)) {
+    document.exitPointerLock();
+  } else if (hadLock && !locked) {
+    prepCursor.hidden = true;
+    if (inPreparation() && game.open) game.close();
+    else pause();
+  }
 });
 function move(event) {
   const mouse = !event.pointerType || event.pointerType === "mouse";
@@ -1207,7 +1234,23 @@ canvas.onpointermove = (event) => {
   if (state === "playing" && !replay) move(event);
 };
 canvas.onmousemove = (event) => {
-  if (locked && state === "playing" && !replay) move(event);
+  if (!locked || replay) return;
+  if (state === "playing") move(event);
+  else if (inPreparation()) {
+    move(event);
+    positionPrepCursor();
+    const x = ox + pointer.x * scale, y = oy + pointer.y * scale;
+    preparation.lockedMove(x, y);
+    trailAt(game, x, y, event.timeStamp);
+  }
+};
+canvas.addEventListener("wheel", event => {
+  if (locked && inPreparation())
+    preparation.lockedWheel(ox + pointer.x * scale, oy + pointer.y * scale, event);
+}, { passive: false });
+canvas.onmouseup = (event) => {
+  if (locked && inPreparation() && event.button === 0)
+    preparation.lockedUp(ox + pointer.x * scale, oy + pointer.y * scale);
 };
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
@@ -1220,6 +1263,10 @@ canvas.onpointerdown = (e) => {
   }
 };
 canvas.onmousedown = (e) => {
+  if (locked && inPreparation() && e.button === 0) {
+    e.preventDefault();
+    return preparation.lockedDown(ox + pointer.x * scale, oy + pointer.y * scale);
+  }
   // Pointer lock directs every click to the canvas, even over the button.
   if (locked && !skip.hidden && e.button === 0) {
     const { left, right, top, bottom } = skip.getBoundingClientRect();
