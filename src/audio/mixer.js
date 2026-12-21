@@ -1,7 +1,22 @@
 const master = document.querySelector("#volume");
-const channels = ["Master", "Music", "Effect", "Hitsound"];
+export const channels = ["Master", "Music", "Effect", "Hitsound"];
+export const defaultVolume = 60;
+export const inactiveKey = "mix-Inactive";
+let inactive = Number(localStorage.getItem(inactiveKey) ?? defaultVolume);
+let focused = document.hasFocus();
+export function setInactiveVolume(value) {
+  inactive = value;
+  localStorage.setItem(inactiveKey, value);
+  master.dispatchEvent(new Event("input"));
+}
+for (const type of ["blur", "focus"]) {
+  window.addEventListener(type, () => {
+    focused = type === "focus";
+    master.dispatchEvent(new Event("input"));
+  });
+}
 const levels = channels.map((name) =>
-  Number(localStorage.getItem("mix-" + name) ?? 100),
+  Number(localStorage.getItem("mix-" + name) ?? defaultVolume),
 );
 // Cap the quadratic curve at the former 50% setting, preserving channel balance.
 const maxGain = 0.5 ** 2;
@@ -12,8 +27,10 @@ const cueGain = (dB) => 2 * 10 ** (dB / 20); // Relative to the original 2× gai
 // slider × the chart's sample volume against music at master × its slider,
 // through the same master curve and cap.
 const boost = [1, 1, cueGain(9), 1];
-export const level = (i) =>
-  maxGain * (Number(master.value) / 100) ** 2 * (levels[i] / 100) * boost[i];
+export function level(i) {
+  const volume = focused ? Number(master.value) : Math.min(master.value, inactive);
+  return maxGain * (volume / 100) ** 2 * (levels[i] / 100) * boost[i];
+}
 const mixer = document.createElement("div");
 mixer.id = "mixer";
 mixer.innerHTML = channels
@@ -33,7 +50,7 @@ let timer,
   total = 0,
   previous = 0,
   band = 0;
-const saved = [35, 100, 100, 100];
+const saved = channels.map(() => defaultVolume);
 export function setChannel(i, value) {
   value = Math.min(100, Math.max(0, value));
   if (i === 0) master.value = value;

@@ -1,5 +1,6 @@
 import hitUrl from "../assets/sounds/osu-hit-sound.mp3";
 import { level } from "./mixer.js";
+import { registerOutput } from "./output.js";
 
 let context, sample, decodedHit, held = false, unlocked = false;
 export const soundContext = () => context;
@@ -15,6 +16,7 @@ function prepareSounds() {
   if (!window.AudioContext) return;
   if (!context) {
     context = new AudioContext();
+    registerOutput(context);
     unlocked = context.state === "running";
     context.addEventListener("statechange", () => {
       if (context.state === "running") unlocked = true;

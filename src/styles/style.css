@@ -929,6 +929,7 @@ aside[data-key="settings"] {
 .categories {
   background: #23222b;
   padding: 12px 0;
+  overflow: auto;
 }
 .categories button {
   justify-content: flex-start;
@@ -1050,17 +1051,6 @@ aside[data-key="settings"] {
   color: white;
   font-size: 16px;
 }
-.slider-row {
-  position: relative;
-}
-.slider-row label {
-  width: 100%;
-}
-.slider-row .reset-setting {
-  position: absolute;
-  inset: 0 auto 0 100%;
-  width: 24px;
-}
 .slider-row input {
   --grip: linear-gradient(#c3a7ff, #c3a7ff) center / 4px 68% no-repeat #825de9;
   appearance: none;
@@ -1105,8 +1095,49 @@ aside[data-key="settings"] {
   margin-bottom: 6px;
   font: 600 17px Fredoka;
 }
-.quick + .quick {
-  background: #e99c04;
+.preferences .quick:disabled {
+  opacity: 0.48;
+  cursor: default;
+  pointer-events: none;
+}
+#Audio h4:not(:first-of-type) {
+  margin-top: 24px;
+}
+#Audio .device-row:not([hidden]) {
+  display: block;
+  padding: 10px 12px;
+}
+#output-device {
+  display: block;
+  width: 100%;
+  color-scheme: dark;
+  color: white;
+  background: #282730;
+  border: 0;
+  font: 500 16px Comfortaa;
+  margin-top: 4px;
+}
+#Audio .setting-note,
+#Audio .offset-suggestion p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ded6f2;
+  margin: 6px 0;
+  padding: 4px 10px;
+}
+#Audio .offset-suggestion p {
+  background: #474059;
+  border-radius: 6px;
+  padding-block: 8px;
+}
+.settings-version {
+  margin: 60px auto 12px;
+  text-align: center;
+  font: 500 16px/1.5 Comfortaa;
+}
+.settings-version b {
+  display: block;
+  font: 600 21px Fredoka;
 }
 /* Now playing: a floating card under the top bar, with the set list below. */
 aside[data-key="player"] {
@@ -1472,7 +1503,7 @@ time {
 aside[data-key="alerts"] {
   width: min(100vw, clamp(340px, 23.5vw, 520px));
 }
-aside[data-key="settings"] .quick {
+aside[data-key="settings"] .quick:not(#configure) {
   background-image:
     repeating-linear-gradient(60deg, transparent 0 58px, #fff1 59px 60px),
     repeating-linear-gradient(120deg, transparent 0 58px, #fff1 59px 60px);
@@ -1884,6 +1915,11 @@ aside[data-key="settings"] .quick {
     box-shadow 0.2s,
     filter 0.15s;
 }
+#configure {
+  position: relative;
+  isolation: isolate;
+  --tile-height: 120px;
+}
 .chart-pattern {
   position: absolute;
   inset: 0;
@@ -1895,17 +1931,17 @@ aside[data-key="settings"] .quick {
 .chart-pattern::before {
   content: "";
   position: absolute;
-  inset: 0 0 -180px;
-  background: var(--tile) center top repeat;
+  inset: 0 0 calc(-1 * var(--tile-height, 180px));
+  background: var(--tile) center top / auto var(--tile-height, 180px) repeat;
   opacity: .27;
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.motion-off) [aria-current="true"] .chart-pattern::before {
+  body:not(.motion-off) :is([aria-current="true"], #configure) .chart-pattern::before {
     animation: chart-rise var(--rise) linear infinite;
   }
 }
 @keyframes chart-rise {
-  to { transform: translateY(-180px) }
+  to { transform: translateY(calc(-1 * var(--tile-height, 180px))) }
 }
 /* body.playing mirrors #freedom[open] (set from main.js), not :has(). */
 body.playing #library .chart-pattern::before,

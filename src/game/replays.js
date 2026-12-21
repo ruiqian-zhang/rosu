@@ -49,6 +49,15 @@ export function saveReplay(id, time, record) {
 export function loadReplay(id, time) {
   return transact("readonly", (store) => store.get(key(id, time)));
 }
+export async function clearReplays() {
+  if (!window.indexedDB) return;
+  const tx = (await db()).transaction(STORE, "readwrite");
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore(STORE).clear();
+  });
+}
 export function scoreReplay(chart, frames) {
   const run = createRun(chart, false);
   const at = { x: 256, y: 192 };

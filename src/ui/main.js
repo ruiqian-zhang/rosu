@@ -2,7 +2,13 @@ import { createCarousel } from "../selector/selector-motion.js";
 import { setSelectorBackground } from "../selector/selector-background.js";
 import countryFlag from "../assets/china.svg";
 import { phoneLayout } from "../audio/music.js";
-import { installMixer } from "../audio/mixer.js";
+import {
+  channels, channelVolume, defaultVolume, inactiveKey, installMixer,
+  setChannel, setInactiveVolume,
+} from "../audio/mixer.js";
+import { legacyKey, outputKey, setupOutput } from "../audio/output.js";
+import { offsetKey, readTiming, suggestedOffset } from "../audio/offset.js";
+import { clearReplays } from "../game/replays.js";
 import { installMenuSounds, menuSound, uiCue } from "../audio/sounds.js";
 import { adjustedStats } from "../game/chart.js";
 import "../styles/controls.css";
@@ -55,7 +61,6 @@ import {
   Cpu,
   X,
   Bell,
-  Monitor,
   ChevronLeft,
   ArrowRightLeft,
   Shuffle,
@@ -102,7 +107,6 @@ const icons = {
   Cpu,
   X,
   Bell,
-  Monitor,
   ChevronLeft,
   ArrowRightLeft,
   Shuffle,
@@ -138,6 +142,8 @@ const defaults = {
   tips: true,
   snow: true,
   motion: !reducedMotion.matches,
+  audioOffset: 0,
+  autoOffset: false,
 };
 const saved = JSON.parse(localStorage.getItem("prefs") || "{}");
 if (saved.dim == null && Number.isFinite(saved.light))
@@ -222,7 +228,16 @@ $("#shade").onclick = $("#dismiss").onclick = closePanel;
 const groups = [
   ["General", "settings", [["hour24", "24-hour clock"]]],
   ["Input", "keyboard", [], "Shortcuts and gameplay bindings"],
-  ["User Interface", "copy", [["tips", "Menu tips"]], "Main Menu"],
+  [
+    "User Interface",
+    "copy",
+    [
+      ["tips", "Menu tips"],
+      ["snow", "Snowfall"],
+      ["motion", "Animation"],
+    ],
+    "Main Menu",
+  ],
   [
     "Gameplay",
     "circle-dot",
@@ -232,14 +247,8 @@ const groups = [
     ],
     "Background",
   ],
-  [
-    "Graphics",
-    "monitor",
-    [
-      ["snow", "Snowfall"],
-      ["motion", "Animation"],
-    ],
-  ],
+  ["Audio", "volume-2", [], "Devices"],
+  ["Debug", "cpu", [], "Local data"],
 ];
 const bindingLabels = {
   kb1: "Left button",
@@ -326,9 +335,21 @@ aside.addEventListener("focusout", (e) => {
   if (e.target === bindingButton) cancelBinding();
 });
 const sliderText = (key, value) =>
-  value + (key === "sensitivity" || key === "cursorSize" ? "×" : "%");
+  value + (key === "audioOffset" ? " ms" : key === "sensitivity" || key === "cursorSize" ? "×" : "%");
+const audioDefaults = {
+  ...Object.fromEntries(channels.map((name) => [name, defaultVolume])),
+  inactive: defaultVolume,
+  legacyAudio: false,
+};
+function preferenceValue(key) {
+  if (key === "inactive") return Number(localStorage.getItem(inactiveKey) ?? defaultVolume);
+  if (key === "legacyAudio") return localStorage.getItem(legacyKey) === "true";
+  const channel = channels.indexOf(key);
+  return channel < 0 ? settings[key] : channelVolume(channel);
+}
 function preferenceRow([key, label]) {
-  const value = settings[key];
+  const value = preferenceValue(key);
+  const initial = audioDefaults[key] ?? defaults[key];
   if (bindingLabels[key]) {
     const mouse =
       key === "draw"
@@ -344,6 +365,7 @@ function preferenceRow([key, label]) {
   }
   const toggle = typeof value === "boolean";
   const range = {
+    audioOffset: 'min="-200" max="200"',
     sensitivity: 'min="0.1" max="6" step="0.1"',
     cursorSize: 'min="0.1" max="2" step="0.1"',
   }[key] ?? 'min="0" max="100"';
@@ -351,11 +373,50 @@ function preferenceRow([key, label]) {
     ? `<label>${label}<input data-setting="${key}" type="checkbox" ${value ? "checked" : ""}></label>`
     : `<label><span>${label}<span class="slider-value" aria-hidden="true">${sliderText(key, value)}</span></span>
        <input data-setting="${key}" type="range" ${range} value="${value}" aria-valuetext="${sliderText(key, value)}"></label>`;
-  const resetLabel = `Reset ${label.toLowerCase()} to ${toggle ? (defaults[key] ? "on" : "off") : sliderText(key, defaults[key])}`;
+  const resetLabel = `Reset ${label.toLowerCase()} to ${toggle ? (initial ? "on" : "off") : sliderText(key, initial)}`;
   return `<div class="row preference-row ${toggle ? "toggle-row" : "slider-row"}">
     ${control}
-    <button class="reset-setting" type="button" aria-label="${resetLabel}" title="${resetLabel}" ${value === defaults[key] ? "hidden" : ""}><i data-lucide="rotate-ccw"></i></button>
+    <button class="reset-setting" type="button" aria-label="${resetLabel}" title="${resetLabel}" ${value === initial ? "hidden" : ""}><i data-lucide="rotate-ccw"></i></button>
   </div>`;
+}
+function audioPreferences() {
+  const suggestion = suggestedOffset(readTiming());
+  return `<div class="row device-row"><label>Output device
+    <select id="output-device" disabled><option value="">Default</option></select></label>
+    <span id="output-status" role="status"></span></div>
+    ${preferenceRow(["legacyAudio", "Use legacy audio mode"])}
+    <p class="setting-note" id="legacy-note">Play menu music directly without the spectrum visualizer. Takes effect on reload.</p>
+    <h4>Volume</h4>
+    ${preferenceRow(["Master", "Master"])}
+    ${preferenceRow(["inactive", "Master (window inactive)"])}
+    ${channels.slice(1).map((name) => preferenceRow([name, name])).join("")}
+    <h4>Offset Adjustment</h4>
+    ${preferenceRow(["audioOffset", "Audio offset"])}
+    <p class="setting-note">Positive values delay notes. Negative values bring them forward.</p>
+    <div class="offset-suggestion">
+      <p>${suggestion == null ? "Finish three beatmaps with at least 20 timed hits each to get a suggested offset." : "Suggested offset: " + suggestion + " ms"}</p>
+      <button class="quick" id="apply-offset" ${suggestion == null ? "disabled" : ""}>Apply suggested offset</button>
+    </div>
+    ${preferenceRow(["autoOffset", "Adjust beatmap offset automatically"])}
+    <p class="setting-note">Use each difficulty’s own timing after three qualifying plays. Until then, use the audio offset above.</p>`;
+}
+async function clearLocalData(event) {
+  const button = event.currentTarget;
+  if (!confirm("Clear all rosu! save data in this browser? This permanently deletes scores, replays, favourites, notifications and settings. The page will reload.")) return;
+  button.disabled = true;
+  try {
+    await clearReplays();
+    const keys = ["prefs", "projectFavorites", "musicShuffle", "musicVolume",
+      inactiveKey, legacyKey, outputKey, offsetKey, ...channels.map((name) => "mix-" + name)];
+    for (const key of Object.keys(localStorage)) {
+      if (keys.includes(key) || key.startsWith("rui.results.")) localStorage.removeItem(key);
+    }
+    sessionStorage.removeItem("notices");
+    location.reload();
+  } catch {
+    button.disabled = false;
+    alert("Could not clear all saved data. Check browser storage permissions and try again.");
+  }
 }
 const groupId = (name) => name.replaceAll(" ", "-");
 function preferences() {
@@ -370,7 +431,9 @@ function preferences() {
        subsection,
      ]) => `<div id="${groupId(group)}"><h3>${group}</h3>
  ${subsection ? `<h4>${subsection}</h4>` : ""}
- ${group === "General" ? '<button class="quick" data-page="player">Now playing</button><button class="quick" data-page="about">View profile</button>' : ""}
+ ${group === "Audio" ? audioPreferences() : ""}
+ ${group === "Debug" ? `<button class="quick" id="clear-saves">Clear all local save data</button>
+   <div class="settings-version"><b>rosu!</b>2026.1221.1</div>` : ""}
  ${items.map(preferenceRow).join("")}
  ${
    group === "Input"
@@ -409,6 +472,7 @@ function preferences() {
 }
 
 function setupKeys() {
+  addTrianglePattern($("#configure"), "#ceb2ff");
   const keys = $("#keys"),
     filter = $("#key-filter");
   const base = keys.previousElementSibling,
@@ -500,6 +564,20 @@ function panel(key) {
   const content = $("#panel");
   if (key === "settings") {
     content.innerHTML = preferences();
+    let section;
+    for (const element of $("#Audio").children) {
+      if (element.matches("h4")) section = element.textContent;
+      else if (section) (element.querySelector(".quick") ?? element).dataset.search = section;
+    }
+    $("#clear-saves").onclick = clearLocalData;
+    setupOutput($("#output-device"), $("#output-status"));
+    $("#apply-offset").onclick = () => {
+      const suggestion = suggestedOffset(readTiming());
+      if (suggestion == null) return;
+      const offset = $('#Audio [data-setting="audioOffset"]');
+      offset.value = suggestion;
+      offset.dispatchEvent(new Event("input", { bubbles: true }));
+    };
     setupKeys();
     for (const button of content.querySelectorAll(".key-row [data-setting]")) {
       button.querySelector("kbd").textContent = keyName(
@@ -523,7 +601,8 @@ function panel(key) {
         for (const row of rows)
           row.hidden = ![
             name,
-            subsection,
+            name === "Audio" ? null : subsection,
+            row.dataset.search,
             row.textContent,
             row.id === "configure"
               ? "keybinds smoke draw left right keyboard"
@@ -534,6 +613,17 @@ function panel(key) {
             .toLowerCase()
             .includes(query);
         group.hidden = rows.every((row) => row.hidden);
+        if (name === "Audio") {
+          const suggestion = group.querySelector(".offset-suggestion");
+          suggestion.hidden = $("#apply-offset").hidden;
+          for (const note of group.querySelectorAll(".setting-note"))
+            note.hidden = note.previousElementSibling.hidden;
+          for (const title of group.querySelectorAll("h4")) {
+            let next = title.nextElementSibling;
+            while (next && next.tagName !== "H4" && next.hidden) next = next.nextElementSibling;
+            title.hidden = !next || next.tagName === "H4";
+          }
+        }
       }
     };
     content.querySelectorAll("[data-group]").forEach(
@@ -543,7 +633,7 @@ function panel(key) {
           $("#findPref").dispatchEvent(new Event("input"));
           $("#" + b.dataset.group).scrollIntoView({
             block: "start",
-            behavior: "smooth",
+            behavior: settings.motion && !reducedMotion.matches ? "smooth" : "instant",
           });
         }),
     );
@@ -603,7 +693,7 @@ aside.addEventListener("click", (event) => {
   const control = reset
     .closest(".preference-row")
     .querySelector("[data-setting]");
-  const value = defaults[control.dataset.setting];
+  const value = audioDefaults[control.dataset.setting] ?? defaults[control.dataset.setting];
   if (bindingLabels[control.dataset.setting]) {
     const key = control.dataset.setting;
     const other = conflict(key, value);
@@ -621,17 +711,33 @@ aside.addEventListener("click", (event) => {
   control.focus({ preventScroll: true });
   control.dispatchEvent(new Event("input", { bubbles: true }));
 });
-aside.oninput = ({ target: t }) => {
+function updatePreference(t, value) {
   const key = t.dataset.setting;
-  if (!key) return;
-  settings[key] = t.type === "checkbox" ? t.checked : +t.value;
   t.closest(".preference-row").querySelector(".reset-setting").hidden =
-    settings[key] === defaults[key];
+    value === (audioDefaults[key] ?? defaults[key]);
   if (t.type === "range") {
-    const label = sliderText(key, t.value);
+    t.value = value;
+    const label = sliderText(key, value);
     t.closest("label").querySelector(".slider-value").textContent = label;
     t.setAttribute("aria-valuetext", label);
   }
+}
+$("#volume").addEventListener("input", () => {
+  if (aside.dataset.key !== "settings") return;
+  for (const key of channels) {
+    const control = $(`#Audio [data-setting="${key}"]`);
+    if (control) updatePreference(control, preferenceValue(key));
+  }
+});
+aside.oninput = ({ target: t }) => {
+  const key = t.dataset.setting;
+  if (!key) return;
+  const value = t.type === "checkbox" ? t.checked : t.valueAsNumber;
+  updatePreference(t, value);
+  if (channels.includes(key)) return setChannel(channels.indexOf(key), value);
+  if (key === "inactive") return setInactiveVolume(value);
+  if (key === "legacyAudio") return localStorage.setItem(legacyKey, value);
+  settings[key] = value;
   apply();
   clock();
 };
