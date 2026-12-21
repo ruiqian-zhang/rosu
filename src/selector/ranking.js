@@ -1,6 +1,6 @@
-import countryFlag from "./china.svg";
+import countryFlag from "../assets/china.svg";
 import "./ranking.css";
-import { gradeFor, medalFor } from "./grades.js";
+import { gradeFor, medalFor } from "../game/grades.js";
 
 function age(time) {
   if (!Number.isFinite(time)) return "—";

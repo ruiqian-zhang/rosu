@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gradeFor, medalFor } from "../grades.js";
-import { createRun } from "../judgement.js";
+import { gradeFor, medalFor } from "../src/game/grades.js";
+import { createRun } from "../src/game/judgement.js";
 
 test("accuracy thresholds and full combo requirements", () => {
   for (const [accuracy, expected] of [

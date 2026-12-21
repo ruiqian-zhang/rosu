@@ -636,3 +636,18 @@
     font-size: 18px;
   }
 }
+
+/* Landscape phones: Back and Autoplay float over the foot of the details
+   column (8px inset + 46px buttons, see mobile.css). The ranking fades out
+   just above them, and the extra padding equals the fade, so the last score
+   scrolls fully clear of both the fade and the bar. A mask, not an overlay,
+   so taps still reach the rows. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #library .details:has(> #preview.ranking) {
+    --bar-room: 54px;
+    --fade: 24px;
+    padding-bottom: calc(var(--bar-room) + var(--fade));
+    -webkit-mask-image: linear-gradient(#000 calc(100% - var(--bar-room) - var(--fade)), transparent calc(100% - var(--bar-room)));
+    mask-image: linear-gradient(#000 calc(100% - var(--bar-room) - var(--fade)), transparent calc(100% - var(--bar-room)));
+  }
+}

@@ -1,5 +1,5 @@
 import "./preparation.css";
-import { channelVolume, setChannel } from "./mixer.js";
+import { channelVolume, setChannel } from "../audio/mixer.js";
 
 const channels = { music: 1, hitsound: 3 };
 

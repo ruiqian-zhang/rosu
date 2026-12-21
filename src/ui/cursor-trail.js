@@ -1,4 +1,4 @@
-import { trailWidth } from "./skin-cursor.js";
+import { trailWidth } from "../game/skin-cursor.js";
 export const mousePosition = { x: innerWidth / 2, y: innerHeight / 2 };
 export let trailAt;
 // Reuse a small pool of dots and let the

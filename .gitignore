@@ -2,7 +2,13 @@ node_modules/
 dist/
 .playwright-cli/
 output/
-docs/
 .vercel
 .env*
 *.osz
+
+# Raw perf captures are tens of MB; keep the scripts and write-ups tracked.
+docs/perf/data/
+
+# Local working notes and agent config
+HANDOFF.md
+.claude/

@@ -9,11 +9,11 @@ import {
 } from "lucide";
 import "./selector.css";
 import { rankRow } from "./ranking.js";
-import { parseChart } from "./chart.js";
-import { loadReplay, scoreReplay, unpackFrames } from "./replays.js";
+import { parseChart } from "../game/chart.js";
+import { loadReplay, scoreReplay, unpackFrames } from "../game/replays.js";
 
 const $ = (s) => document.querySelector(s);
-const charts = import.meta.glob("./autoplay/**/*.txt", {
+const charts = import.meta.glob("../assets/beatmaps/**/*.txt", {
   query: "?raw",
   import: "default",
 });

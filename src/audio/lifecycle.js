@@ -17,7 +17,7 @@ import {
   previewPlaying,
   previewProgress,
   seekPreview,
-} from "./freedom.js";
+} from "../game/freedom.js";
 import { holdSounds, soundContext, soundsUnlocked, unlockSounds } from "./sounds.js";
 
 const fadeIn = 1400; // The same slow rise as the menu music's first start.

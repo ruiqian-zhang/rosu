@@ -1,6 +1,6 @@
 import "./mods.css";
 import { adjustedStats } from "./chart.js";
-import { uiCue } from "./sounds.js";
+import { uiCue } from "../audio/sounds.js";
 import {
   createElement,
   ShieldCheck,

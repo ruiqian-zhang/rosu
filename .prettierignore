@@ -1,0 +1,8 @@
+dist
+public/btmc
+src/assets
+docs/perf/data
+output
+node_modules
+*.osz
+package-lock.json

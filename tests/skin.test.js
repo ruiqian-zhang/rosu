@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseChart } from "../chart.js";
-import { createRun } from "../judgement.js";
+import { parseChart } from "../src/game/chart.js";
+import { createRun } from "../src/game/judgement.js";
 
 test("BTMC combo colours cycle and slider edges use their own samples", () => {
   const chart = parseChart(`[Difficulty]
