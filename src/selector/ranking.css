@@ -184,9 +184,10 @@
   }
 }
 
-/* Upright phones: two lines, so every field keeps its label. The player and
-   score lead; max combo, accuracy and mods sit underneath, beside the grade. */
-@media (max-width: 760px) and (orientation: portrait) {
+/* Phones: two lines, so every field keeps its label. The player and score
+   lead; max combo, accuracy and mods sit underneath, beside the grade. */
+@media (max-width: 760px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 560px) {
   @container (max-width: 505px) {
     #preview .rank-row {
       --height: 46px;
@@ -291,6 +292,70 @@
   @container (max-width: 505px) {
     #preview .rank-row {
       grid-template-columns: 2.2em 0 minmax(0, 1fr) auto var(--grade-width);
+    }
+    #preview .rank-portrait {
+      display: none;
+    }
+    #preview .rank-player,
+    #preview .rank-stats {
+      padding-left: 4px;
+    }
+  }
+}
+
+/* Sideways phones: the same card, tightened for the short screen and the
+   narrower, slanted details column. */
+@media (orientation: landscape) and (max-height: 560px) {
+  @container (max-width: 505px) {
+    #preview .rank-row {
+      --height: 38px;
+      --grade-width: 2rem;
+      grid-template-columns: 2.3em var(--height) minmax(0, 1fr) auto var(--grade-width);
+      row-gap: 3px;
+      min-height: 54px;
+      padding: 7px 0;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    #preview .rank-portrait {
+      border-radius: 8px;
+    }
+    #preview .rank-player {
+      gap: 5px;
+      padding-left: 9px;
+    }
+    #preview .rank-player img {
+      width: 16px;
+    }
+    #preview .rank-score {
+      padding: 0 8px 0 6px;
+      font-size: 1.2em;
+    }
+    #preview .rank-stats {
+      gap: 6px;
+      padding: 0 8px 0 9px;
+    }
+    #preview .rank-value > span {
+      margin-bottom: 1px;
+      font-size: 0.72em;
+    }
+    #preview .rank-mods {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    #preview .rank-grade {
+      font-size: 1.05em;
+    }
+  }
+}
+
+/* Smaller Android phones turn sideways to a ~350px column: drop the avatar
+   so the mods and stat labels keep their room. */
+@media (orientation: landscape) and (max-height: 560px) {
+  @container (max-width: 365px) {
+    #preview .rank-row {
+      grid-template-columns: 2.3em 0 minmax(0, 1fr) auto var(--grade-width);
     }
     #preview .rank-portrait {
       display: none;
