@@ -101,6 +101,9 @@ const edgeObserver = new ResizeObserver(() => {
   cancelAnimationFrame(edgeFrame);
   edgeFrame = requestAnimationFrame(positionEdges);
 });
+// Sideways phones keep every score as wide as the first: following the
+// diagonal all the way down would narrow each row further as the list grows.
+const sideways = matchMedia("(orientation: landscape) and (max-height: 560px)");
 function positionEdges() {
   const origin = $("#library .summary").getBoundingClientRect().top;
   const rows = [...document.querySelectorAll("#preview > :is(.slab,.rank-row)")];
@@ -110,9 +113,12 @@ function positionEdges() {
     const rect = target.getBoundingClientRect();
     return rect.top + rect.height / 2 - origin;
   });
+  const first = rows.findIndex(row => row.classList.contains("rank-row"));
+  const even = sideways.matches && first >= 0;
   let changed = false;
   rows.forEach((row, i) => {
-    const y = centers[i].toFixed(2) + "px";
+    const level = even && i > first ? centers[first] : centers[i];
+    const y = level.toFixed(2) + "px";
     if (row.style.getPropertyValue("--edge-y") !== y) {
       row.style.setProperty("--edge-y", y);
       changed = true;
@@ -136,6 +142,14 @@ function matchesMods(saved, current) {
     );
 }
 
+// Where the details column scrolls (sideways phones). A new selection or tab
+// starts from the title: a shorter tab would otherwise keep the old offset
+// and leave the title cut off above the leaderboard.
+let shown = null;
+function scrollDetailsToTop() {
+  $("#library .details").scrollTop = 0;
+}
+
 export function renderDetails(entry, map, mods) {
   const { speed } = mods;
   const tools = $("#rank-tools"), scope = $("#rank-scope"),
@@ -147,6 +161,8 @@ export function renderDetails(entry, map, mods) {
     secondary = $("#more-tab");
   // Projects show their details directly; only beatmaps get the tab bar.
   $("#library .transport").hidden = !map;
+  if (shown?.entry !== entry || shown?.map !== map) scrollDetailsToTop();
+  shown = { entry, map };
   let scores = [];
   if (map) {
     try {
@@ -280,10 +296,12 @@ export function renderDetails(entry, map, mods) {
   };
   primary.onclick = () => {
     ranking = false;
+    scrollDetailsToTop();
     display(false);
   };
   function showRanking() {
     ranking = true;
+    scrollDetailsToTop();
     display(true);
   }
   secondary.onclick = showRanking;
