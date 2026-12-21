@@ -215,7 +215,8 @@ function hidePanel() {
   }
   clearInterval(rankTimer);
   aside.hidden = $("#shade").hidden = true;
-  $("header [aria-expanded=true]")?.setAttribute("aria-expanded", "false");
+  if (aside.dataset.key === "support") $("#panel").replaceChildren();
+  $('[data-page][aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
   for (const el of document.querySelectorAll("main,#library,footer"))
     el.inert =
       screen === "intro"
@@ -542,13 +543,11 @@ function panel(key) {
   aside.dataset.key = key;
   aside.hidden = $("#shade").hidden = false;
   if (settings.motion && !reducedMotion.matches) {
-    // Settings and Notifications are side drawers that slide in from the edge
-    // they are docked to; every other panel, the profile included on phones,
-    // drops down from beneath the top bar.
+    // Side drawers slide in from their docked edge.
     const start =
       key === "settings"
         ? "-100% 0"
-        : key === "alerts"
+        : key === "alerts" || key === "support"
           ? "100% 0"
           : "0 calc(-100% - 12px)";
     const timing = { duration: 240, easing: "ease-out", fill: "both" };
@@ -558,10 +557,14 @@ function panel(key) {
     );
     backdropFade = $("#shade").animate({ opacity: [0, 1] }, timing);
   }
-  $('header [data-page="' + key + '"]').setAttribute("aria-expanded", "true");
+  $(`[data-page="${key}"]`).setAttribute("aria-expanded", "true");
   for (const el of document.querySelectorAll("main,#library,footer"))
     el.inert = true;
   const content = $("#panel");
+  if (key === "support") {
+    content.innerHTML = `<h2>${pages.support[0]}</h2>${pages.support[1]}`;
+    content.scrollTop = 0;
+  }
   if (key === "settings") {
     content.innerHTML = preferences();
     let section;
@@ -673,7 +676,7 @@ function panel(key) {
   $("#dismiss").focus({ preventScroll: true });
 }
 function openPage(key) {
-  if (["settings", "about", "alerts", "player"].includes(key))
+  if (["settings", "about", "alerts", "player", "support"].includes(key))
     return panel(key);
   hidePanel();
 
@@ -1611,7 +1614,7 @@ const menuTips = [
   "Choose Play or tap the rosu! circle to explore my projects.",
   "Select a project, then open the highlighted row beneath it for details.",
   "Tap the heart on a project to save it, then use Mods to see your favorites.",
-  "Open Browse to find my résumé, blog, and contact details.",
+  "Open Browse to find my résumé and contact details.",
 ];
 let tipIndex = 0;
 // The intro and main menu play the most recent beatmap set, circles! at first.

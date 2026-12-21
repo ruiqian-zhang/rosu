@@ -29,7 +29,6 @@ export function initMenu(settings) {
     player: "See what’s playing and switch beatmaps",
     projects: "Explore engineering projects",
     resume: "Education and experience",
-    blog: "Read engineering notes",
     contact: "Get in touch",
     mute: "adjust the volume",
     full: "toggle fullscreen mode",
