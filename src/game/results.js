@@ -62,15 +62,22 @@ export function ringProgress(accuracy, grade) {
   return Math.min(to - EDGE, Math.max(from && from + EDGE, fraction));
 }
 function accuracyRing(accuracy, grade, medal) {
-  const arc = (r, width, from, to, stroke, cls) =>
-    `<circle class="${cls}" cx="120" cy="120" r="${r}" pathLength="100" stroke="${stroke}" stroke-width="${width}" stroke-dasharray="${Math.max(0, (to - from) * 100).toFixed(3)} 100" stroke-dashoffset="${(-from * 100).toFixed(3)}"/>`;
+  // Use a continuous D stroke beneath the other ranks so SS meets D at 12 o'clock.
+  const rankArc = ([from, to, stroke]) => {
+    const end = to < 1 ? to + EDGE : to;
+    const dash = from === 0 ? "" : ` stroke-dasharray="${((end - from) * 100).toFixed(3)} 100" stroke-dashoffset="${(-from * 100).toFixed(3)}"`;
+    return `<circle class="ring-rank" cx="120" cy="120" r="96" pathLength="100" stroke="${stroke}" stroke-width="4"${dash}/>`;
+  };
   const p = ringProgress(accuracy, grade);
+  // After the sweep, a perfect score needs a closed circle with no dash ends.
+  const sweep = (p * 100).toFixed(3);
+  const dash = p === 1 ? "" : ` stroke-dasharray="${sweep} 100"`;
   return `<svg viewBox="0 0 240 240" role="img" aria-label="Grade ${medal ? medal + " " : ""}${grade}, ${accuracy.toFixed(2)}% accuracy">
  <defs><linearGradient id="letter" x2="0" y2="1"><stop stop-color="var(--rank-top)"/><stop offset="1" stop-color="var(--rank-bottom)"/></linearGradient></defs>
  <g fill="none" transform="rotate(-90 120 120)">
  <circle class="ring-track" cx="120" cy="120" r="110" stroke="#ffffff1f" stroke-width="12"/>
- ${p > 0 ? `<circle class="ring-accuracy" cx="120" cy="120" r="110" pathLength="100" stroke="#66ccff" stroke-width="12" stroke-dasharray="${(p * 100).toFixed(3)} 100" style="--sweep:${(p * 100).toFixed(3)}"/>` : ""}
- ${Object.values(RANKS).map(([a, b, c]) => arc(96, 4, a, b < 1 ? b + EDGE : b, c, "ring-rank")).join("")}
+ ${p > 0 ? `<circle class="ring-accuracy" cx="120" cy="120" r="110" pathLength="100" stroke="#66ccff" stroke-width="12"${dash} style="--sweep:${sweep}"/>` : ""}
+ ${Object.values(RANKS).map(rankArc).join("")}
  </g><text class="grade-letter" x="120" y="120" font-size="100" fill="url(#letter)" opacity="0">${grade}</text></svg>`;
 }
 
