@@ -1,5 +1,7 @@
 import "./freedom.css";
 import { level } from "../audio/mixer.js";
+import { playOffset, recordTiming } from "../audio/offset.js";
+import { legacyAudio, registerOutput } from "../audio/output.js";
 import { unlockSounds } from "../audio/sounds.js";
 import { gameAudio } from "../audio/gameplay-audio.js";
 import { skinImage, loadSkin } from "./skin.js";
@@ -84,6 +86,7 @@ let retries = 0;
 // The chart text of the current run, for the results screen's pp.
 let chartSource;
 const audio = new Audio();
+registerOutput(audio);
 // Each playable set. A difficulty is [label, score id, objects, AR, circles,
 // sliders, OD, HP, color, CS, bundled chart]. Score ids key local rankings, so
 // they must stay unique across sets. Star ratings come from rosu-pp-js 4.0.1.
@@ -263,7 +266,11 @@ function resetClock(time = 0) {
 // The playing event can precede audible playback by over 100 ms. Wait for
 // the media clock to advance before extrapolating or dating startup taps.
 const startupTaps = [];
+let offsetMs = 0;
 function songTime() {
+  return mediaTime() - offsetMs * speed;
+}
+function mediaTime() {
   const now = performance.now(),
     media = audio.currentTime * 1000,
     rate = audio.playbackRate;
@@ -391,6 +398,7 @@ function prepareMap() {
   return preload;
 }
 const preview = new Audio();
+registerOutput(preview);
 // Phones play in landscape. Starting a map upright asks the phone to turn
 // (locking the orientation where the browser allows it) and waits; turning
 // upright mid-song pauses, and the pause screen asks to turn back.
@@ -540,6 +548,7 @@ function fadePreview(target, duration) {
 // Returns whether the analyser is connected.
 let previewContext;
 function connectPreview(context) {
+  if (legacyAudio) return false;
   if (previewGain) return true;
   if (context && context !== previewContext) {
     previewContext = context;
@@ -780,6 +789,7 @@ async function start(watch, playback = false, fromSelector = false) {
   frameIndex = 0;
   if (!replay) frames = [];
   auto = watch;
+  offsetMs = playOffset(settings, map.difficulties[choice][1]);
   state = "loading";
   const id = serial;
   loaded = false;
@@ -827,7 +837,7 @@ async function start(watch, playback = false, fromSelector = false) {
       updateSkinLabel(label, initial);
     }
     // Preserve a full approach even for songs that start on the first note.
-    const intro = chart.objects[0].time - Math.max(chart.approach + 150, 1200 * speed);
+    const intro = chart.objects[0].time + offsetMs * speed - Math.max(chart.approach + 150, 1200 * speed);
     leadIn = Math.max(0, -intro / speed);
     skipTo = intro >= 750 * speed ? intro : 0;
     resetClock();
@@ -873,7 +883,7 @@ function positionResumeTarget() {
   resumeTarget.style.top = y + "px";
   resumeGate.classList.toggle("near-prompt", y >= innerHeight * 0.38 && y <= innerHeight * 0.56);
   // Resizing clears the canvas. Redraw without advancing judgement or audio.
-  paint(leadIn ? -leadIn * speed : clock.time);
+  paint((leadIn ? -leadIn * speed : clock.time) - offsetMs * speed);
 }
 function requestResume() {
   if (state !== "paused" || upright.matches) return;
@@ -921,7 +931,7 @@ function skipIntro() {
   if (state !== "playing" || !skipShown()) return;
   hideSkip();
   game.focus({ preventScroll: true });
-  if (songTime() >= skipTo) return;
+  if (mediaTime() >= skipTo) return;
   audio.currentTime = skipTo / 1000;
   cursorTrail.length = 0;
   resetClock(skipTo);
@@ -1000,6 +1010,8 @@ function summary(done) {
     // replay. Saving is best effort: the score is recorded either way.
     if (saved.recorded) {
       const id = map.difficulties[choice][1];
+      if (!auto && run.stats.finished && !failed)
+        recordTiming(id, run.objects, speed, offsetMs);
       saveReplay(id, saved.time, { frames: packFrames(frames), mods: { ...activeMods }, retries })
         .then(() => pruneReplays(id, saved.kept))
         .catch(() => {});
@@ -1025,16 +1037,17 @@ function render() {
     leadIn = 0;
     playSong();
   }
-  const time = songTime();
-  if (startupTaps.length && time > 0) flushStartupTaps(time);
+  const media = mediaTime();
+  const time = media - offsetMs * speed;
+  if (startupTaps.length && media > 0) flushStartupTaps(time);
   if (skipTo) {
-    if (time >= skipTo) {
+    if (media >= skipTo) {
       hideSkip();
       skipTo = 0;
     } else {
       // Revealed once on the first frame of play, alongside the HUD.
       if (skip.hidden) skip.hidden = false;
-      skip.style.setProperty("--remaining", 1 - time / skipTo);
+      skip.style.setProperty("--remaining", 1 - media / skipTo);
     }
   }
   if (replay && !auto) {
@@ -1203,9 +1216,10 @@ function press(key, stamp) {
   // Time the press from when it happened, not when its handler ran: a busy
   // phone can deliver a tap a frame or two late, enough to miss a burst.
   const late = stamp ? Math.max(0, Math.min(100, performance.now() - stamp)) : 0;
-  const time = songTime();
+  const media = mediaTime();
+  const time = media - offsetMs * speed;
   // Snow Halation's first hit (31 ms) can fall between Firefox media ticks.
-  if (!leadIn && time === 0 && chart.objects[0].time <= chart.windows[2]) {
+  if (!leadIn && media === 0 && chart.objects[0].time + offsetMs * speed <= chart.windows[2]) {
     startupTaps.push({ ...pointer, stamp: performance.now() - late });
     return;
   }

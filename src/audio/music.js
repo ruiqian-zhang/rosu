@@ -1,12 +1,12 @@
 // Master volume and mute in the top bar. Music comes from the beatmap sets
 // (see freedom.js); each audio source applies the volume through mixer.js.
-import { pinMixer } from "./mixer.js";
+import { defaultVolume, pinMixer } from "./mixer.js";
 const $ = (selector) => document.querySelector(selector);
 const volume = $("#volume");
 const mute = $("#mute");
 const muteToggle = $("#volume-mute");
-volume.value = localStorage.getItem("musicVolume") ?? 35;
-let lastVolume = Number(volume.value) || 35;
+volume.value = localStorage.getItem("musicVolume") ?? defaultVolume;
+let lastVolume = Number(volume.value) || defaultVolume;
 
 function adjust() {
   const value = Number(volume.value);
