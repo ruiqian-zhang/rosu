@@ -47,7 +47,8 @@ function set(i, value) {
   setChannel(i, value);
   display(i);
 }
-export const channelVolume = (i) => levels[i];
+// Master lives on the top bar's #volume slider; the others in levels.
+export const channelVolume = (i) => (i ? levels[i] : Number(master.value));
 function display(index) {
   const host = document.querySelector("#freedom[open]") || document.body;
   if (mixer.parentNode !== host) host.append(mixer);
@@ -81,36 +82,49 @@ export function pinMixer(open) {
   }
 }
 knobs.forEach((el, i) => (el.onclick = () => set(i, levels[i] ? 0 : saved[i])));
-export function installMixer(enabled, tick) {
+let tick = () => {};
+// One wheel notch nudges a channel by 1% and shows the temporary mixer:
+// the one under the pointer ([data-band], a dial or a preparation slider),
+// otherwise master. preparation.js calls it too, for wheel input while the
+// pointer is locked to the player.
+export function wheelVolume(e, target = e.target) {
+  if (e.ctrlKey || e.metaKey || !e.deltaY) return false;
+  e.preventDefault();
+  const i = Number(target?.closest?.("[data-band]")?.dataset.band ?? 0);
+  wheelStep(e, i);
+  return true;
+}
+export function installMixer(enabled, onTick) {
+  tick = onTick;
   window.addEventListener(
     "wheel",
     (e) => {
+      // Scrolling panels keep the wheel, except over a volume slider.
+      const banded = e.target.closest("[data-band]");
       if (
         (!enabled() && !(mixer.classList.contains("pinned") && mixer.contains(e.target))) ||
-        e.ctrlKey ||
-        e.metaKey ||
-        !e.deltaY ||
-        e.target.closest("input,select,aside,footer,#game-panel,#preparation")
+        (!banded &&
+          e.target.closest("input,select,aside,footer,#game-panel,.prep-settings"))
       )
         return;
-      e.preventDefault();
-      const i = Number(e.target.closest("[data-band]")?.dataset.band ?? 0);
-      if (
-        band !== i ||
-        e.timeStamp - previous > 250 ||
-        Math.sign(total) !== Math.sign(e.deltaY)
-      )
-        total = 0;
-      previous = e.timeStamp;
-      band = i;
-      total +=
-        e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 100 : 1);
-      if (Math.abs(total) < 20) return display(i);
-      const step = Math.sign(total);
-      total = 0;
-      set(i, (i ? levels[i] : Number(master.value)) - step);
-      tick(levels[i] / 100);
+      wheelVolume(e);
     },
     { passive: false },
   );
+}
+function wheelStep(e, i) {
+  if (
+    band !== i ||
+    e.timeStamp - previous > 250 ||
+    Math.sign(total) !== Math.sign(e.deltaY)
+  )
+    total = 0;
+  previous = e.timeStamp;
+  band = i;
+  total += e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 100 : 1);
+  if (Math.abs(total) < 20) return display(i);
+  const step = Math.sign(total);
+  total = 0;
+  set(i, (i ? levels[i] : Number(master.value)) - step);
+  tick(levels[i] / 100);
 }
