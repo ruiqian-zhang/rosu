@@ -363,3 +363,117 @@
     left: 0;
   }
 }
+
+/* Audio settings: master, music, effect and hitsound, the header mixer's
+   channels. The speaker beside the heading pins the mixer's dials, as the
+   top bar's speaker does (the top bar sits under the player). */
+.prep-audio h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+}
+.prep-mixer {
+  flex: none;
+  width: 2.3em;
+  height: 2.3em;
+  margin: -0.5em -0.4em -0.5em 0;
+  border-radius: 50%;
+  color: white;
+  transition: background-color 0.15s;
+}
+.prep-mixer:is(:hover, :focus-visible),
+.prep-mixer[aria-expanded="true"] {
+  background: #ffffff24;
+}
+.prep-mixer[aria-expanded="true"] {
+  color: var(--gold, #ffcf28);
+}
+.prep-mixer svg {
+  width: 1.35em;
+  height: 1.35em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.prep-settings input[type="range"]:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  border-radius: 1em;
+}
+
+/* Touch: every slider is a 44px-tall target with a larger thumb; the track
+   stays a thin line in its middle. */
+@media (pointer: coarse) {
+  .prep-settings input[type="range"] {
+    height: 44px;
+    touch-action: none;
+  }
+  .prep-settings input::-webkit-slider-thumb {
+    width: 34px;
+    height: 22px;
+  }
+  .prep-settings input::-moz-range-thumb {
+    width: 34px;
+    height: 22px;
+  }
+  .prep-settings input[type="checkbox"] {
+    height: 26px;
+    width: 52px;
+  }
+}
+
+/* Phones: no dials (the in-panel sliders are the mixer there, as the top
+   bar's slider is), audio first so it is in view without scrolling, and each
+   slider on one row: name, track, value. */
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  .prep-mixer {
+    display: none;
+  }
+  .prep-settings {
+    display: flex;
+    flex-direction: column;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Wider, so the one-row sliders keep a long track. */
+  .prep-settings {
+    width: min(42vw, 340px);
+  }
+}
+@media (orientation: landscape) and (max-height: 560px),
+  (orientation: portrait) and (max-width: 760px) {
+  .prep-settings .prep-audio {
+    order: -1;
+  }
+  .prep-settings section {
+    flex: none;
+    margin-bottom: 10px;
+    padding: 10px 12px 6px;
+  }
+  .prep-settings label:has(> input[type="range"]) {
+    grid-template-columns: 5.4em minmax(0, 1fr) 2.9em;
+    grid-template-areas: "name range value";
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .prep-settings label > span {
+    grid-area: name;
+    line-height: 1.15;
+  }
+  .prep-settings label > output {
+    grid-area: value;
+    text-align: right;
+  }
+  .prep-settings label > input[type="range"] {
+    grid-area: range;
+    grid-column: auto;
+  }
+  .prep-settings label:has(> input[type="checkbox"]) {
+    min-height: 44px;
+    margin-top: 0;
+  }
+}
