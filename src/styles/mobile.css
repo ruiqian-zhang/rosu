@@ -598,28 +598,6 @@
   }
 }
 
-/* Narrow results screen: two even rows of buttons. The desktop rule that
-   makes the middle tabs taller would otherwise break the grid. */
-@media (max-aspect-ratio: 6/5) {
-  #freedom .result-actions {
-    height: 102px;
-    grid-template-rows: 42px 42px;
-    align-items: stretch;
-  }
-  #freedom .result-actions button {
-    width: 100%;
-    height: 42px;
-    margin: 0;
-    padding: 0 4px;
-    border-bottom: 0;
-    font-size: 12px;
-  }
-  #freedom .result-actions button span {
-    flex-direction: row;
-    gap: 6px;
-  }
-}
-
 /* Phones, every screen: the top bar is a row of skewed pills on a clear
    background instead of a solid bar. */
 @media (orientation: landscape) and (max-height: 560px),

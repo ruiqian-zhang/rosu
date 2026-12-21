@@ -81,6 +81,8 @@ let replay = false,
   frameIndex = 0,
   rating;
 let retries = 0;
+// The chart text of the current run, for the results screen's pp.
+let chartSource;
 const audio = new Audio();
 // Each playable set. A difficulty is [label, score id, objects, AR, circles,
 // sliders, OD, HP, color, CS, bundled chart]. Score ids key local rankings, so
@@ -670,6 +672,7 @@ export async function openRecord(prefs, set, index, stars, entry) {
   stop();
   try {
     chart = parseChart(data, activeMods);
+    chartSource = data;
     if (saved.frames) {
       frames = unpackFrames(saved.frames);
       run = scoreReplay(chart, frames);
@@ -686,7 +689,7 @@ export async function openRecord(prefs, set, index, stars, entry) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   game.style.setProperty("--map-dim", 0.12);
   game.style.setProperty("--map-blur", "0px");
-  showResults(results, run, map.difficulties[choice], rating, map, activeMods, retries, saved.frames ? { time } : saved.entry);
+  showResults(results, run, map.difficulties[choice], rating, map, activeMods, retries, saved.frames ? { time } : saved.entry, chartSource);
   showResultsScreen();
   return true;
 }
@@ -810,6 +813,7 @@ async function start(watch, playback = false, fromSelector = false) {
     if (!game.open || id !== serial) return;
     sprites = createFieldSprites();
     chart = parseChart(data, activeMods);
+    chartSource = data;
     run = createRun(chart, auto, gameAudio.hit);
     // Create every HUD digit before play, so a hit only edits text and src
     // and never inserts nodes (see sectionResult above).
@@ -989,6 +993,8 @@ function summary(done) {
       map,
       activeMods,
       retries,
+      null,
+      chartSource,
     );
     // Keep the inputs so the ranking entry can reopen these results and
     // replay. Saving is best effort: the score is recorded either way.

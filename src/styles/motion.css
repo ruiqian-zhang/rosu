@@ -403,16 +403,19 @@ body.motion-off main nav {
     animation-delay: calc(250ms + min(var(--i), 7) * 30ms);
   }
 
-  /* Results: the score cards slide in one after another, the grade swells,
-     and the action bar rises with its buttons. */
+  /* Results: every part enters from the side it sits on. The score column
+     (left) slides in from the left, row after row; the grade panel (right)
+     from the right, then swells as its accuracy arc sweeps (results.css);
+     the action bar rises from the bottom with its buttons. The screen
+     itself only fades (results.css), so nothing is carried the other way. */
   body:not(.motion-off) #results .report > * {
     --load-from: -4vw 0;
     animation: load-move 400ms var(--load-ease) backwards;
-    animation-delay: calc(70ms + var(--i) * 45ms);
+    animation-delay: calc(60ms + var(--i) * 40ms);
   }
   body:not(.motion-off) #results .grade-panel {
     --load-from: 4vw 0;
-    animation: load-move 440ms var(--load-ease) 90ms backwards;
+    animation: load-move 440ms var(--load-ease) 60ms backwards;
   }
   body:not(.motion-off) #results .grade-panel > svg {
     animation: load-grade 560ms var(--load-back) 140ms backwards;
@@ -422,15 +425,30 @@ body.motion-off main nav {
     animation: load-move 280ms var(--load-ease) backwards;
   }
   body:not(.motion-off) #results .result-actions {
-    /* Cancel the report's sideways entrance so the fixed bar rises vertically. */
-    animation:
-      load-bar 380ms var(--load-ease) 120ms backwards,
-      bar-counter-slide 350ms ease-out;
+    animation: load-bar 380ms var(--load-ease) 120ms backwards;
   }
   body:not(.motion-off) #results .result-actions > * {
     --load-from: 0 18px;
     animation: load-move 360ms var(--load-back) backwards;
     animation-delay: calc(200ms + var(--i) * 30ms);
+  }
+  /* Upright phones stack everything in one column: rows rise a little in
+     reading order, and the grade panel rises with the header above it. */
+  @media (orientation: portrait) and (max-width: 760px) {
+    body:not(.motion-off) #results .report > *,
+    body:not(.motion-off) #results .grade-panel {
+      --load-from: 0 14px;
+    }
+  }
+  /* Landscape phones put the grade panel on the left and the score column
+     on the right, so each enters from that side instead. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    body:not(.motion-off) #results .report > * {
+      --load-from: 4vw 0;
+    }
+    body:not(.motion-off) #results .grade-panel {
+      --load-from: -4vw 0;
+    }
   }
 
   /* Phones: Sort and Group drop in under the search when the filter button
@@ -493,7 +511,4 @@ body.motion-off main nav {
   from {
     translate: 0 calc(100% + 2vh);
   }
-}
-@keyframes bar-counter-slide {
-  from { transform: translateX(-3vw); }
 }
