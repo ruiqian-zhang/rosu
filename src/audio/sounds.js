@@ -1,4 +1,4 @@
-import hitUrl from "./osu-hit-sound.mp3";
+import hitUrl from "../assets/sounds/osu-hit-sound.mp3";
 import { level } from "./mixer.js";
 
 let context, sample, decodedHit, held = false, unlocked = false;

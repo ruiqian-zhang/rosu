@@ -66,7 +66,7 @@
   gap: 1vw;
   --surface:
     linear-gradient(90deg, #21282e 16%, #1f242ac7),
-    url("./winter.png") center/cover;
+    url("../assets/winter.png") center/cover;
   padding-left: 7vw;
   font-size: 1.8vmin;
   min-height: 8vh;

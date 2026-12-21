@@ -1,11 +1,11 @@
-import { createCarousel } from "./selector-motion.js";
-import { setSelectorBackground } from "./selector-background.js";
-import countryFlag from "./china.svg";
-import { phoneLayout } from "./music.js";
-import { installMixer } from "./mixer.js";
-import { installMenuSounds, menuSound, uiCue } from "./sounds.js";
-import { adjustedStats } from "./chart.js";
-import "./controls.css";
+import { createCarousel } from "../selector/selector-motion.js";
+import { setSelectorBackground } from "../selector/selector-background.js";
+import countryFlag from "../assets/china.svg";
+import { phoneLayout } from "../audio/music.js";
+import { installMixer } from "../audio/mixer.js";
+import { installMenuSounds, menuSound, uiCue } from "../audio/sounds.js";
+import { adjustedStats } from "../game/chart.js";
+import "../styles/controls.css";
 import {
   openBeatmap,
   openRecord,
@@ -22,8 +22,8 @@ import {
   togglePreview,
   previewSpectrum,
   loopPreview,
-} from "./freedom.js";
-import "./motion.css";
+} from "../game/freedom.js";
+import "../styles/motion.css";
 import { initAmbience } from "./ambience.js";
 import { initMenu } from "./menu.js";
 import { initCursorTrail } from "./cursor-trail.js";
@@ -69,11 +69,11 @@ import {
   Smartphone,
 } from "lucide";
 import { pages } from "./pages";
-import { projectData } from "./project-data.js";
-import { projectImages } from "./project-images.js";
-import { openProjectPanel } from "./project-panel.js";
-import { renderDetails, missingReplayStats, recoverReplayStats } from "./selector.js";
-import { gradeFor, medalFor } from "./grades.js";
+import { projectData } from "../selector/project-data.js";
+import { projectImages } from "../selector/project-images.js";
+import { openProjectPanel } from "../selector/project-panel.js";
+import { renderDetails, missingReplayStats, recoverReplayStats } from "../selector/selector.js";
+import { gradeFor, medalFor } from "../game/grades.js";
 const $ = (s) => document.querySelector(s);
 const icons = {
   Mail,
@@ -1273,7 +1273,7 @@ $("#mods").onclick = () => {
   const set = setOf(project);
   if (set && visibleProjects().length) {
     const [, , , ar, , , od, hp, , cs] = set.difficulties[selectedMap];
-    return import("./mods.js").then(({ openMods }) =>
+    return import("../game/mods.js").then(({ openMods }) =>
       openMods(
         mods,
         (next) => {

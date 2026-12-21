@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRun } from "../judgement.js";
+import { createRun } from "../src/game/judgement.js";
 
 // A circle, a spinner from 1 s to 4 s, and a circle at 6 s. Nothing is
 // tapped, so health only moves by passive drain until the spinner ends.

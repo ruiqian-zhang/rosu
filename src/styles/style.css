@@ -8,7 +8,7 @@
   --slant: -11deg;
   --upright: calc(-1 * var(--slant));
   --corner: 10px;
-  --freedom-cover: url("./autoplay/freedom.jpg");
+  --freedom-cover: url("../assets/beatmaps/freedom.jpg");
   --d: min(29.2dvh, 20vw);
   --bar: clamp(44px, 5.2dvh, 60px);
   --pink: #ff68a7;
@@ -32,7 +32,7 @@ main {
   height: 100%;
 }
 #sky {
-  background: url(./winter.png) center/cover;
+  background: url(../assets/winter.png) center/cover;
   filter: brightness(0.72) saturate(0.84);
   width: auto;
   height: auto;
@@ -113,7 +113,7 @@ header svg {
   aspect-ratio: 1;
   background:
     var(--profile-avatar, url("https://a.ppy.sh/14953174")) center / cover,
-    url(./winter.png) 0 19% / 540%;
+    url(../assets/winter.png) 0 19% / 540%;
   border-radius: 6px;
 }
 main {
@@ -872,7 +872,7 @@ aside button:hover {
   padding: min(4cqw, 15px);
   background:
     linear-gradient(105deg, #40112d70, #190b22dc),
-    url(./winter.png) center 35% / cover;
+    url(../assets/winter.png) center 35% / cover;
   display: flex;
   align-items: center;
   gap: min(4cqw, 16px);
