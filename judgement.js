@@ -25,12 +25,11 @@ export function createRun(chart, auto, hitSound = () => {}) {
   const hp = chart.hp ?? 5;
   const drainPerSecond = 2 + hp * 0.8;
   let lastDrain = objects[0]?.time ?? 0;
-  // Passive drain pauses during breaks and while a spinner is up, merged so
-  // overlapping spans aren't subtracted twice.
-  const rests = [
-    ...(chart.breaks ?? []).map(([start, end]) => [start, end]),
-    ...objects.filter((o) => o.spinner).map((o) => [o.time, o.end]),
-  ]
+  // Passive drain pauses only during breaks (merged so overlapping spans
+  // aren't subtracted twice). As in osu!lazer, it keeps going through
+  // spinners (DrainingHealthProcessor's no-drain periods are breaks only).
+  const rests = (chart.breaks ?? [])
+    .map(([start, end]) => [start, end])
     .sort((a, b) => a[0] - b[0])
     .reduce((merged, [start, end]) => {
       const last = merged.at(-1);

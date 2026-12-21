@@ -19,32 +19,35 @@ function chart(breaks) {
   };
 }
 
-for (const [name, breaks] of [
-  ["no breaks", undefined],
-  ["a break overlapping the spinner", [[3500, 5000]]],
-]) {
-  test("spinners pause passive HP drain (" + name + ")", () => {
-    const map = chart(breaks);
-    const run = createRun(map, false);
-    const { stats } = run;
-    // Start below full so drain isn't hidden by the 100 cap.
-    stats.health = 80;
-    run.update(1000);
-    const beforeSpinner = stats.health;
-    assert.ok(beforeSpinner < 80, "drains before the spinner");
-    run.update(2500);
-    run.update(3999);
-    assert.equal(stats.health, beforeSpinner, "no drain while the spinner is up");
-    run.update(4000); // the untouched spinner is judged a miss here
-    const afterJudgement = stats.health;
-    assert.ok(afterJudgement < beforeSpinner, "the spinner's miss still costs HP");
-    run.update(5800);
-    const end = breaks ? 5000 : 4000;
-    assert.ok(Math.abs(afterJudgement - stats.health - ((5800 - end) * 6) / 1000) < 1e-9,
-      "drains again after the spinner (and break)");
-    if (breaks) assert.deepEqual(map.breaks, [[3500, 5000]], "breaks are not modified");
-  });
-}
+test("HP keeps draining while a spinner is up, as in osu!lazer", () => {
+  const run = createRun(chart(), false);
+  const { stats } = run;
+  // Start below full so drain isn't hidden by the 100 cap.
+  stats.health = 80;
+  run.update(1000);
+  const beforeSpinner = stats.health;
+  run.update(3999);
+  assert.ok(Math.abs(beforeSpinner - stats.health - (2999 * 6) / 1000) < 1e-9,
+    "drains at the usual rate during the spinner");
+});
+
+test("breaks still pause passive HP drain, also when overlapping a spinner", () => {
+  const map = chart([[3500, 5000]]);
+  const run = createRun(map, false);
+  const { stats } = run;
+  stats.health = 80;
+  run.update(3500);
+  const beforeBreak = stats.health;
+  run.update(3999);
+  assert.equal(stats.health, beforeBreak, "no drain inside the break");
+  run.update(4000); // the untouched spinner is judged a miss here
+  const afterJudgement = stats.health;
+  assert.ok(afterJudgement < beforeBreak, "the spinner's miss still costs HP");
+  run.update(5800);
+  assert.ok(Math.abs(afterJudgement - stats.health - ((5800 - 5000) * 6) / 1000) < 1e-9,
+    "drains again after the break");
+  assert.deepEqual(map.breaks, [[3500, 5000]], "breaks are not modified");
+});
 
 test("Autoplay and slower updates agree on drain across a spinner", () => {
   const steps = (step) => {
