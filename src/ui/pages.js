@@ -1,31 +1,3 @@
-const posts = [
-  [
-    "How a locker knows it’s stuck",
-    "Embedded systems",
-    "A keypad tells the locker when to move the latch. It can’t tell whether the latch made it all the way across. For that, I watched what the motor was drawing.",
-    "I measured the voltage across a one-ohm shunt. At that resistance, a reading in millivolts corresponds directly to the current in milliamps. The ATmega328P averaged four samples and checked how long the current stayed high.",
-    "That timing check let the controller distinguish a short spike from a sustained obstruction. When the latch jammed, the servo returned to its previous position within a second.",
-  ],
-  [
-    "Designing around the capacitors I had",
-    "Analog design",
-    "For our ECG circuit, we wanted a notch right at 60 Hz to suppress mains interference. Two capacitors with the same printed value can measure differently, and the mismatch matters when you’re trying to cancel one frequency.",
-    "I measured the capacitors first, matched them within 1.1%, and chose resistors around the measured values. On the bench, the finished filter reduced the 60 Hz signal by 32.7 dB. That left about 2.3% of the original voltage amplitude.",
-  ],
-  [
-    "A quarter turn off course",
-    "Robotics",
-    "A steering problem on a competition robot came down to a disagreement about which way was forward. The yaw motor’s zero position was off by 90 degrees. Correcting that offset restored steering.",
-    "It’s a useful check to keep on a bring-up list. Point the mechanism in a known direction, read the reported angle, and compare the two before adjusting control gains. A controller can track its target perfectly and still point the wheel sideways.",
-  ],
-];
-const list = (entries) =>
-  entries
-    .map(
-      ([name, tag, ...copy]) =>
-        `<details><summary>${name}</summary><h3>${tag}</h3>${copy.map((p) => "<p>" + p + "</p>").join("")}</details>`,
-    )
-    .join("");
 export const pages = {
   about: [
     "Mckray",
@@ -58,14 +30,20 @@ export const pages = {
   ],
   browse: [
     "Browse",
-    ["Projects", "Résumé", "Blog", "Contact"]
+    ["Projects", "Résumé", "Contact"]
       .map(
         (name, i) =>
-          `<button class="row" data-page="${["projects", "resume", "blog", "contact"][i]}">${name} →</button>`,
+          `<button class="row" data-page="${["projects", "resume", "contact"][i]}">${name} →</button>`,
       )
       .join(""),
   ],
-  blog: ["Blog", list(posts)],
+  support: [
+    `<a href="https://buymeacoffee.com/rhemazhang" target="_blank" rel="noopener noreferrer"
+      aria-label="Support rosu! on Buy Me a Coffee in a new tab">Support rosu!<span aria-hidden="true">↗</span></a>`,
+    `<iframe title="Support rhemazhang on Buy Me a Coffee"
+      src="https://buymeacoffee.com/widget/page/rhemazhang?description=Support%20rosu%21&amp;color=%23ff66aa"
+      allow="payment"></iframe>`,
+  ],
   contact: [
     "Contact me",
     `<h2>Let’s talk hardware.</h2><p>Have a robotics project in mind or a question about one of my builds? Send me a message on LinkedIn.</p><a class="row" href="https://www.linkedin.com/in/ruiqianzhang/" target="_blank" rel="noopener">Ruiqian Zhang on LinkedIn ↗</a>`,

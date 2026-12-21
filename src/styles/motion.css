@@ -369,7 +369,7 @@ body.motion-off main nav {
     animation-delay: calc(90ms + min(var(--i), 6) * 28ms);
   }
 
-  /* Browse / Blog / Résumé / Contact pages. */
+  /* Browse / Résumé / Contact pages. */
   body:not(.motion-off) > dialog:not([id])[open] {
     animation: load-dialog 320ms var(--load-back) backwards;
   }

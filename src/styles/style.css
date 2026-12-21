@@ -154,7 +154,7 @@ footer {
 .tile[data-page="projects"] {
   background: #6846ce;
 }
-.tile[data-page="contact"] {
+.tile[data-page="support"] {
   background: #f2a800;
 }
 .tile[data-page="browse"] {
@@ -457,6 +457,46 @@ dialog::backdrop {
   background: #130c1db0;
   backdrop-filter: blur(9px);
 }
+aside[data-key="support"] {
+  width: min(420px, 100vw);
+  border-radius: 0 0 0 14px;
+  overflow: hidden;
+}
+[data-key="support"] #panel {
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+}
+[data-key="support"] #panel h2 {
+  position: sticky;
+  top: 0;
+  background: #302e38;
+  text-align: left;
+  margin: 0;
+  padding: 12px 54px 12px 20px;
+}
+[data-key="support"] iframe {
+  display: block;
+  width: 100%;
+  height: 504px;
+  border: none;
+  background: white;
+}
+[data-key="support"] h2 a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+[data-key="support"] h2 a:hover {
+  color: #ffb5da;
+}
+[data-key="support"] h2 span {
+  font: 16px system-ui;
+  color: #ffb5da;
+}
 .heading,
 .row {
   display: flex;
@@ -500,8 +540,7 @@ section p {
   color: #dedbe9;
   margin: 7px 0 16px;
 }
-.row,
-details {
+.row {
   padding: 14px;
   background: #ffffff0d;
   border-radius: 9px;
@@ -510,16 +549,8 @@ details {
   width: 100%;
   text-align: left;
 }
-.row:hover,
-details:hover {
+.row:hover {
   background: #ffffff19;
-}
-summary {
-  cursor: pointer;
-  font: 600 19px Fredoka;
-}
-details p {
-  margin-bottom: 0;
 }
 input {
   accent-color: var(--pink);
